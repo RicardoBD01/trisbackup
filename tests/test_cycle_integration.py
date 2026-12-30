@@ -4,6 +4,7 @@ import json
 import sqlite3
 import tempfile
 import threading
+import uuid
 import winreg
 from datetime import datetime as D
 from pathlib import Path
@@ -100,9 +101,20 @@ with tempfile.TemporaryDirectory() as d:
     with patch.object(Backup, "sync", side_effect=OSError("prueba sin red")):
         assert task()
     print("Persistent cursor and alert OK")
-    with patch.object(cycle_module, "RUN", r"Software\TrisBackup5Test"):
-        winreg.CreateKey(winreg.HKEY_CURRENT_USER, cycle_module.RUN).Close()
-        assert startup("app prueba.exe", True) and startup("app prueba.exe")
-        assert not startup("app prueba.exe", False) and not startup("app prueba.exe")
-        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, cycle_module.RUN)
+    # Exercise first launch without touching Windows' real startup settings.
+    with patch.object(cycle_module, "RUN", "Software\\TrisBackupTest-" + uuid.uuid4().hex):
+        try:
+            assert not startup("sample.exe") and not startup("sample.exe", False)
+            try:
+                winreg.OpenKey(winreg.HKEY_CURRENT_USER, cycle_module.RUN).Close()
+            except FileNotFoundError:
+                pass
+            else:
+                raise AssertionError("Reading autostart created a registry key")
+            assert startup("sample.exe", True) and startup("sample.exe")
+            assert not startup("other.exe", False) and startup("sample.exe")
+            assert not startup("sample.exe", False) and not startup("sample.exe")
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, cycle_module.RUN)
     print("Start registration in isolated registry key OK")

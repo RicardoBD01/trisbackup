@@ -2,6 +2,8 @@
 
 ## 64
 
+- Fix startup on new Windows accounts without an existing Run registry key.
+- Test playback timing on machines without audio hardware as well as on desktops.
 - Build from a clean Windows checkout with automatic, checksum-verified downloads of Python, pinned wheels, rclone and FFmpeg.
 - Validate the installer and launch the packaged app in English and Spanish with temporary profiles before publishing.
 - Publish the Windows installer and its SHA-256 checksum on GitHub Releases.

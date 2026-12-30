@@ -28,19 +28,23 @@ RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 # Read or update the autostart entry to Windows.
 def startup(exe, enable=None, name="TrisBackup5"):
     cmd = '"' + str(exe) + '" --automatico'
-    with winreg.OpenKey(
-        winreg.HKEY_CURRENT_USER,
-        RUN,
-        0,
-        winreg.KEY_QUERY_VALUE | (winreg.KEY_SET_VALUE if enable is not None else 0),
-    ) as k:
+    # Fresh Windows profiles may not have a Run key. Reads never create it.
+    if enable:
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, name, 0, winreg.REG_SZ, cmd)
+        return True
+    access = winreg.KEY_QUERY_VALUE
+    if enable is False:
+        access |= winreg.KEY_SET_VALUE
+    try:
+        handle = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN, 0, access)
+    except FileNotFoundError:
+        return False
+    with handle as k:
         try:
             value = winreg.QueryValueEx(k, name)[0]
         except FileNotFoundError:
             value = ""
-        if enable:
-            winreg.SetValueEx(k, name, 0, winreg.REG_SZ, cmd)
-            return True
         if enable is False and value == cmd:
             winreg.DeleteValue(k, name)
             return False
