@@ -60,6 +60,24 @@ def check_widgets():
         assert language.translate("Carpeta · Casa/Inicio") == "Folder · Casa/Inicio"
         assert language.translate("¿Quitar DemoCam?") == "Remove DemoCam?"
         assert language.translate("Respaldo automático") == "Automatic backup"
+        canvas = tk.Canvas(root)
+        text = canvas.create_text(2, 2, text="Biblioteca")
+        table.heading("state", text="Configuración")
+        for code in ("es", "en", "es", "en"):
+            language.apply_language(root, code)
+            english = code == "en"
+            assert canvas.itemcget(text, "text") == ("Library" if english else "Biblioteca")
+            assert tabs.tab(0, "text") == ("Settings" if english else "Configuración")
+            assert table.heading("state", "text") == tabs.tab(0, "text")
+            assert table.item(item, "values")[1] == ("Offline" if english else "Sin conexión")
+            assert root.tk.raw.call(button._w, "cget", "-text") == (
+                "Change selection" if english else "Cambiar selección"
+            )
+            assert selected.get() == values[2] and box.current() == 2
+            assert root.tk.raw.call(box._w, "get") == ("CloudID via VMS" if english else values[2])
+            assert language.notice("Respaldo completado") == (
+                "Backup complete" if english else "Respaldo completado"
+            )
     finally:
         root.destroy()
 

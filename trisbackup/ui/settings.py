@@ -5,7 +5,7 @@ import sys
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from trisbackup.localization import LANGUAGES, set_notice_language
+from trisbackup.localization import LANGUAGES, apply_language
 from trisbackup.messages import message_text
 from trisbackup.notifications import preferences as policy
 from trisbackup.notifications.center import ACCENTS
@@ -79,7 +79,7 @@ class Preferences:
         field(a, message_text("settings.language_idioma"), self.language, list(LANGUAGES))
         hint(
             a,
-            message_text("settings.save_changes_quit_from_the_system_tray"),
+            message_text("settings.apply_language"),
         )
         self.swatches = []
 
@@ -230,7 +230,7 @@ class Preferences:
             self.language.set(
                 next(
                     (label for label, key in LANGUAGES.items() if key == data.get("language")),
-                    "Español",
+                    "English",
                 )
             )
             self.mode.set(center.theme)
@@ -248,7 +248,7 @@ class Preferences:
 
         self.reload = reload
 
-        # Save the changes to general preferences for the next session.
+        # Persist settings and refresh the active session without restarting transfers.
         def save():
             try:
                 if self.allow.get() and self.sig != signature():
@@ -281,9 +281,9 @@ class Preferences:
                     prevent=self.prevent.get(),
                     sound=self.sound.get(),
                 )
-                data["language"] = LANGUAGES.get(self.language.get(), "es")
+                data["language"] = LANGUAGES.get(self.language.get(), "en")
                 saved()
-                set_notice_language(data["language"])
+                apply_language(self.page.winfo_toplevel(), data["language"])
                 center.save34(self.mode.get(), self.accent.get(), int(self.limit.get().split()[0]))
                 for _, canvas in self.swatches:
                     canvas.configure(highlightbackground=center.bg34)

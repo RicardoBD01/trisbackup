@@ -101,10 +101,18 @@ class Tray:
         self.add()
         self.app.after(75, self.dispatch)
 
-    # Gets the current status of Windows plate.
+    # Rebuild the native tooltip from the original status, including when idle.
+    def refresh_language(self):
+        self.status(
+            getattr(self, "source_status", message_text("tray.starting_no_transfers")),
+            getattr(self, "rows", {}),
+        )
+
+    # Refresh transfer indicators in the Windows system tray.
     def status(self, text, rows=None):
         from trisbackup.backup.estimates import tooltip
 
+        self.source_status = text
         self.rows = rows or {}
         mask = int("down" in self.rows) + 2 * int("up" in self.rows)
         offline = getattr(self, "offline", "")
@@ -188,7 +196,7 @@ class Tray:
                     gui.NIF_ICON | gui.NIF_MESSAGE | gui.NIF_TIP,
                     self.msg,
                     self.icon,
-                    message_text("tray.tris_backup_starting_no_transfers"),
+                    translate(message_text("tray.tris_backup_starting_no_transfers")),
                 ),
             )
             self.tip = None
@@ -257,7 +265,7 @@ class Tray:
         try:
             if not getattr(self, "rows", {}):
                 for line in (
-                    (getattr(self, "tip", None) or message_text("tray.starting_no_transfers"))
+                    (getattr(self, "tip", None) or translate(message_text("tray.starting_no_transfers")))
                     .removeprefix("Tris Backup · ")
                     .splitlines()
                 ):

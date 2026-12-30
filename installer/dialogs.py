@@ -1,9 +1,24 @@
 # Define interactive Windows Installer dialogs.
 
 
-from trisbackup.messages import message_text
+from trisbackup.messages import catalog
 
 REPEAT = "Installed AND UILevel = 5 AND NOT (REMOVE OR REINSTALL OR ADDLOCAL OR ADDSOURCE OR ADDDEFAULT OR ADVERTISE OR PATCH OR UPGRADINGPRODUCTCODE OR RESUME)"
+
+
+# Persist a versioned selection only as part of a successful per-user installation.
+def register_language(add, version):
+    add(
+        "Registry",
+        (
+            "SetupLanguage",
+            1,
+            r"Software\TrisBackup\Installer",
+            "Language",
+            version + ":[SETUPLANG]",
+            "Payload0",
+        ),
+    )
 
 
 # Configure the necessary options for installer dialogues.
@@ -11,6 +26,21 @@ def configure(m, db, add, product_version):
     # Omits final zeros only in the visible text of the assistant.
     release = product_version.removesuffix(".0").removesuffix(".0")
     product_title = f"Tris Backup {release}"
+    labels = {}
+
+    # Controls use formatted MSI properties, initialized in English before the UI starts.
+    def message_text(key, *args):
+        style = r"{\Step}" if catalog("en")[key].startswith(r"{\Step}") else ""
+        values = tuple(
+            (text.format(*args) if args else text).replace("[ProductVersion]", release)
+            for text in (catalog(code)[key].removeprefix(style) for code in ("en", "es"))
+        )
+        if values not in labels:
+            prop = "TBSTRING" + str(len(labels))
+            labels[values] = prop
+            add("Property", (prop, values[0]))
+        return style + "[" + labels[values] + "]"
+
     add("Property", ("DefaultUIFont", "Normal"))
     add(
         "TextStyle",
@@ -83,7 +113,7 @@ def configure(m, db, add, product_version):
         ("Yes", message_text("setup.yes")),
     ]:
         btn(d, key, 155, 208, 90, caption, None).event(
-            "EndDialog", message_text("accounts.error") + key
+            "EndDialog", "Error" + key
         )
     add("Property", ("STARTLINK", "1"), ("DESKLINK", "1"))
     add("CheckBox", ("STARTLINK", "1"), ("DESKLINK", "1"))
@@ -135,11 +165,12 @@ def configure(m, db, add, product_version):
                 message_text("setup.preparing_tris_backup"),
                 message_text("setup.refreshing_tris_backup"),
             ),
-            ("StepLabel", "04     PROGRESO", message_text("setup.update_a99b0c")),
-            ("EndLabel", "05     RESULTADO", "03     RESULTADO"),
+            ("StepLabel", message_text("setup.progress_step"), message_text("setup.update_a99b0c")),
+            ("EndLabel", message_text("setup.result_step"), message_text("setup.update_result_step")),
         ]
     ):
-        add("Property", (key, normal))
+        add("CustomAction", ("Init" + key, 51, key, normal))
+        add("InstallUISequence", ("Init" + key, "NOT Installed", 1201 + seq))
         add("CustomAction", ("Set" + key, 51, key, upgrade))
         add("InstallUISequence", ("Set" + key, "PREVIOUS AND NOT Installed", 1210 + seq))
     d = dialog("UpgradePrompt", "Update", "Update", "Cancel")
@@ -168,7 +199,7 @@ def configure(m, db, add, product_version):
         21,
         message_text("setup.choose_quit_from_the_tray_icon_before"),
     )
-    btn(d, "Update", 209, 208, 91, message_text("calendar.refresh"), "Cancel").event(
+    btn(d, "Update", 209, 208, 91, message_text("setup.update_button"), "Cancel").event(
         "EndDialog", "Return"
     )
     btn(d, "Cancel", 306, 208, 75, message_text("folders.cancel"), "Update").event(
@@ -176,7 +207,7 @@ def configure(m, db, add, product_version):
     )
     add("InstallUISequence", ("UpgradePrompt", "PREVIOUS AND NOT Installed", 1245))
     d = dialog("Welcome", "Next", "Next", "Cancel")
-    header(d, "01     BIENVENIDA", message_text("setup.welcome_to_tris_backup"))
+    header(d, message_text("setup.welcome_step"), message_text("setup.welcome_to_tris_backup"))
     label(
         d,
         "Intro",
@@ -252,7 +283,7 @@ def configure(m, db, add, product_version):
         "EndDialog", "Exit"
     )
     d = dialog("Options", "Desktop", "Install", "Cancel")
-    header(d, "03     OPCIONES", message_text("setup.choose_shortcuts"))
+    header(d, message_text("setup.options_step"), message_text("setup.choose_shortcuts"))
     label(
         d,
         "Info",
@@ -429,16 +460,39 @@ def configure(m, db, add, product_version):
             if order < 1500
             else message_text("setup.preparing_componentes_del_programa")
             if order < 4000
-            else "Configurando Tris Backup"
+            else message_text("setup.setting_up")
             if order < 6600
             else message_text("setup.completing_installation")
         )
         add("ActionText", (action, text, None))
     for action, text in [
         ("InstallFiles", message_text("setup.copiando_files")),
-        ("CreateShortcuts", "Creando accesos directos"),
+        ("CreateShortcuts", message_text("setup.creating_shortcuts")),
         ("RemoveExistingProducts", message_text("setup.updating_the_previous_version")),
         ("RegisterProduct", message_text("setup.registering_the_application")),
         ("InstallFinalize", message_text("setup.finishing_installation")),
     ]:
         add("ActionText", (action, text, None))
+
+    # Only interactive installs and upgrades explicitly select a language.
+    # A silent upgrade leaves the saved profile language untouched.
+    d = dialog("Language", "English", "English", "Cancel")
+    header(d, "LANGUAGE     /     IDIOMA", catalog("en")["setup.language_title"])
+    label(d, "EnglishNote", 18, 64, 364, 38, catalog("en")["setup.language_note"])
+    label(d, "SpanishTitle", 18, 106, 364, 24, "{\\Title}" + catalog("es")["setup.language_title"])
+    label(d, "SpanishNote", 18, 137, 364, 45, catalog("es")["setup.language_note"])
+    for name, code, x, nxt in (
+        ("English", "en", 18, "Spanish"),
+        ("Spanish", "es", 140, "Cancel"),
+    ):
+        select = btn(d, name, x, 207, 114, catalog(code)["_language"], nxt)
+        select.event("[SETUPLANG]", code, "1", 1)
+        select.event("EndDialog", "Return", "1", 2)
+    btn(d, "Cancel", 262, 207, 120, "Cancel / Cancelar", "English").event("EndDialog", "Exit")
+    add("InstallUISequence", ("Language", "NOT Installed AND UILevel = 5", 1050))
+    for index, ((_, spanish), prop) in enumerate(labels.items()):
+        if index >= 100:
+            raise ValueError("Reserve more localization sequence numbers")
+        action = "Translate" + prop
+        add("CustomAction", (action, 51, prop, spanish))
+        add("InstallUISequence", (action, 'SETUPLANG = "es"', 1100 + index))

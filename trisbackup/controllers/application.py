@@ -242,6 +242,7 @@ class Application:
             self.app.after(800, self.app.permissions55)
             try:
                 self.tray = tray_module.Tray(self.app, self.windows.restore, self.close)
+                self.app.refresh_tray_language = self.tray.refresh_language
                 self.tray.routes = self.transfers.actions
                 self.tray.report38 = self.log
                 self.tray.fallback38 = self.notification_delivery.fallback
@@ -435,7 +436,13 @@ class Application:
             else dict(cams=[], accounts=[], interval=10)
         )
         # A one-session language override leaves the saved profile unchanged.
-        language = self.data.get("language", "es")
+        setup = None
+        if getattr(sys, "frozen", False) and "--prueba-inicio" not in sys.argv:
+            setup = localization.setup_choice(VERSION)
+        old_selection = self.data.get("setup_language")
+        language = localization.profile_language(self.data, setup)
+        if setup and old_selection != setup:
+            self.write_profile()
         if "--language" in sys.argv:
             pos = sys.argv.index("--language") + 1
             if pos < len(sys.argv) and sys.argv[pos] in localization.LANGUAGES.values():
@@ -574,6 +581,11 @@ class Application:
     # Save your application changes for the next session.
     def saved(self):
         self.app.after(150, self.view.update)
+
+        self.write_profile()
+
+    # Atomically persist settings without depending on the UI during initialization.
+    def write_profile(self):
         tmp = self.config.with_suffix(".new")
         tmp.write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf8")
         tmp.replace(self.config)

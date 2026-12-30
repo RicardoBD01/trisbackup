@@ -7,12 +7,14 @@ from msilib import schema, sequence
 from pathlib import Path
 
 from installer import dialogs as dialogs_module
-from trisbackup.messages import message_text
+from trisbackup.messages import catalog
 from trisbackup.version import VERSION
 
 
 # Record Windows components, dialogues and update rules.
 def build_package():
+    # MSI metadata and non-interactive diagnostics use English.
+    message_text = catalog("en").__getitem__
     out = Path(__file__).resolve().parents[2]
     version = ".".join((VERSION.split(".") + ["0", "0"])[:3])
     upgrade = "{CAE86DC8-3D49-4E62-BF26-5C243207B930}"
@@ -37,7 +39,7 @@ def build_package():
     add(
         "Property",
         ("UpgradeCode", upgrade),
-        ("SecureCustomProperties", "PREVIOUS;NEWER;INSTALLDIR"),
+        ("SecureCustomProperties", "PREVIOUS;NEWER;INSTALLDIR;SETUPLANG"),
         ("INSTALLLEVEL", "1"),
         ("ARPNOMODIFY", "1"),
         ("REINSTALLMODE", "amus"),
@@ -133,6 +135,7 @@ def build_package():
         if name == "Guide.txt":
             app.add_file("LICENSE.txt", str(out / "source/LICENSE"))
             app.add_file("Guide-CloudID.txt", str(out / "source/assets/guides/cloudid.txt"))
+    dialogs_module.register_language(add, VERSION)
     add(
         "Registry",
         (

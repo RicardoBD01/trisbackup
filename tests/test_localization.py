@@ -64,6 +64,11 @@ def check_session(language):
             app.update_idletasks()
         ctx.prefs.language.set("Español" if english else "English")
         ctx.prefs.save()
+        app.update_idletasks()
+        assert ("Cámaras y nube" if english else "Cameras and cloud") in app.title(), app.title()
+        assert box.current() == 0 and box.get() == "Automática"
+        assert field.get() == "Biblioteca"
+        assert app.getvar(label.cget("textvariable")) == ("Biblioteca" if english else "Library")
         data = json.loads(ctx.config.read_text(encoding="utf8"))
         assert data["language"] == ("es" if english else "en")
         assert data["cams"] == [] and data["accounts"] == []
@@ -81,7 +86,7 @@ if __name__ == "__main__":
     else:
         with tempfile.TemporaryDirectory() as temp:
             code = "import runpy,sys;sys.path.insert(0,sys.argv.pop(1));runpy.run_module('tests.test_localization',run_name='__main__')"
-            for name in ["Español", "English", "Español"]:
+            for name in ["English", "Español", "English"]:
                 subprocess.run(
                     [
                         sys.executable,

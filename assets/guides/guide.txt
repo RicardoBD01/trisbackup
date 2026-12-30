@@ -7,7 +7,7 @@ Use a 64-bit Windows 11 PC with a standard user account, internet access and suf
 | --- | --- | --- |
 | 1 · Check video tools | Run ffmpeg -version in PowerShell. If missing, install a [Windows build of FFmpeg](https://ffmpeg.org/download.html#build-windows) and add its bin directory to PATH. | A version line, or an accessible VMS copy at %ProgramFiles%\VMS\ffmpeg.exe. |
 | 2 · Install | Open TrisBackup.msi from a trusted build. Choose the directory and shortcuts, then finish. | Tris Backup in the selected folder with rclone and help files. |
-| 3 · Choose a language | The installer and initial UI use Spanish. In Configuración → Apariencia → Idioma / Language, select English and click Guardar cambios. | Quit using Salir in the tray and reopen. The desktop interface now uses English. |
+| 3 · Choose a language | Select English (default) or Español in setup. Later, use Settings → Appearance → Language → Apply changes. | The interface, system tray and new notifications switch immediately. |
 | 4 · Link storage | Go to Home → Accounts and cameras → Link account. Choose a provider, assign a unique alias and complete authorization in your browser. | The linked account appears. Check its available space. |
 | 5 · Add a camera | Select Add camera. Enter its local address and device credentials. Select an account, folder, start time and block size. | A camera card shows the connection state and destination. |
 | 6 · Verify | Check My backup and Uploads. Wait for a complete recording block. | Confirm the new entry in Library and play it. |

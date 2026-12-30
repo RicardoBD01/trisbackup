@@ -1,5 +1,11 @@
 # Changelog
 
+## 65
+
+- Choose English (default) or Spanish before installing or upgrading.
+- Apply language changes to the app, system tray and new alerts without restarting backups.
+- Clarify how to reopen the window or quit from the Windows system tray.
+
 ## 64
 
 - Fix startup on new Windows accounts without an existing Run registry key.

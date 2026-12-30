@@ -20,6 +20,7 @@ def generate(path, version, ui_version):
         msilib.add_data(db, table, list(rows))
 
     dialogs_module.configure(msilib, db, add, ui_version)
+    dialogs_module.register_language(add, version.removesuffix(".0").removesuffix(".0"))
     db.Commit()
 
 

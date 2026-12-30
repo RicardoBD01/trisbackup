@@ -5,6 +5,7 @@ from functools import lru_cache
 
 from trisbackup.messages import LANGUAGES, SOURCE, TemplateText, catalog
 
+_enum_values = frozenset(SOURCE.values())
 _catalog = {}
 _phrases = None
 _profiles = {}
@@ -55,8 +56,41 @@ def install(root, code, profiles=None):
     set_notice_language(code)
     _ui_code = _notice_code
     _catalog, _phrases = table(_ui_code)
-    if _ui_code != "es":
+    if not isinstance(root.tk, Display):
         root.tk = Display(root)
+
+
+# Read only the versioned choice written by this user's installer.
+def setup_choice(version):
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\TrisBackup\Installer") as key:
+            value = winreg.QueryValueEx(key, "Language")[0]
+    except OSError:
+        return None
+    return value if value in (version + ":en", version + ":es") else None
+
+
+# Apply a new installer selection once. Later preference changes take precedence.
+def profile_language(data, setup=None):
+    if setup and data.get("setup_language") != setup:
+        data.update(language=setup.split(":")[-1], setup_language=setup)
+    if data.get("language") not in LANGUAGES.values():
+        data["language"] = "en"
+    return data["language"]
+
+
+# Refresh visible content in place and leave camera and cloud workers running.
+def apply_language(root, code):
+    previous = _ui_code
+    install(root, code, _profiles)
+    if previous != _ui_code:
+        root.tk.refresh()
+        refresh_tray = getattr(root, "refresh_tray_language", None)
+        if refresh_tray:
+            refresh_tray()
+        root.event_generate("<<LanguageChanged>>", when="tail")
 
 
 # Keep names chosen by the user out of translation, including names inside notification bodies.
@@ -139,6 +173,43 @@ class Display:
         self.captions = {}
         self.trees = set()
         self.tabs = set()
+        self.notebooks = set()
+        self.refreshers = []
+        self.labels = {}
+        self.windows = {}
+        self.updating = False
+
+    # Change controlled choices without overwriting user input or firing selection events.
+    def refresh(self):
+        raw = self.raw.call
+        self.updating = True
+        try:
+            for path, title in list(self.windows.items()):
+                if raw("winfo", "exists", path):
+                    raw("wm", "title", path, translate(title))
+            for path, mapping in list(self.choices.items()):
+                if not raw("winfo", "exists", path):
+                    continue
+                values = tuple(mapping.values())
+                selected = raw(path, "current")
+                self.call(path, "configure", "-values", values)
+                if int(selected) >= 0 and not raw(path, "cget", "-textvariable"):
+                    raw(path, "current", selected)
+            for forward in self.refreshers:
+                forward()
+            for path, (source, previous) in list(self.captions.items()):
+                try:
+                    if raw(path, "cget", "-text") == previous:
+                        self.call(path, "configure", "-text", source)
+                except tk.TclError:
+                    self.captions.pop(path, None)
+            for command, value in list(self.labels.items()):
+                try:
+                    self.call(*command, value)
+                except tk.TclError:
+                    self.labels.pop(command, None)
+        finally:
+            self.updating = False
 
     # Delegate non-display operations directly to Tk.
     def __getattr__(self, name):
@@ -152,12 +223,15 @@ class Display:
         raw = self.raw
         var = tk.StringVar(self.root)
         self.mirrors[key] = var
-        reverse = {translate(x, preserve=True): x for x in choices or ()}
+        reverse = {}
 
         # Render canonical values whenever a controller updates them.
         def forward(*args):
             try:
                 current = raw.globalgetvar(str(name))
+                if choices:
+                    reverse.clear()
+                    reverse.update({translate(x, preserve=True): x for x in choices})
                 var.set(
                     translate(current, preserve=True)
                     if not choices or current in choices
@@ -168,14 +242,21 @@ class Display:
 
         # Convert controlled choices back to their stable stored values.
         def backward(*args):
-            if var.get() in reverse:
+            if not self.updating and var.get() in reverse:
                 raw.globalsetvar(str(name), reverse[var.get()])
 
         raw.call("trace", "add", "variable", str(name), "write", self.root.register(forward))
+        self.refreshers.append(forward)
         forward()
         if choices:
             var.trace_add("write", backward)
         return str(var)
+
+    # Drop stale drawing and table entries as soon as they leave the interface.
+    def forget(self, path):
+        for key in list(self.labels):
+            if key[0] == path:
+                self.labels.pop(key)
 
     # Localize display options only, leaving Tcl scripts, input fields and selection IDs alone.
     def call(self, *args):
@@ -186,19 +267,35 @@ class Display:
         cmd, op = args[:2]
         if cmd == "ttk::treeview":
             self.trees.add(str(op))
-        if cmd == "ttk::notebook" and not self.tabs:
-            self.tabs.add(str(op))
+        if cmd == "ttk::notebook":
+            self.notebooks.add(str(op))
+            if not self.tabs:
+                self.tabs.add(str(op))
         if cmd == "destroy":
             for path in args[1:]:
                 self.captions.pop(str(path), None)
                 self.choices.pop(str(path), None)
                 self.trees.discard(str(path))
+                self.notebooks.discard(str(path))
+                self.windows.pop(str(path), None)
+                if str(path) != ".":
+                    self.forget(str(path))
         if op == "cget" and len(args) == 3 and args[2] == "-text" and cmd in self.captions:
             value = self.raw.call(*args)
             source, display = self.captions[cmd]
             return source if value == display else value
-        if cmd == "wm" and op == "title" and len(args) == 4:
+        if cmd == "wm" and op == "title" and len(args) == 4 and args[3] is not None:
+            self.windows[str(args[2])] = args[3]
             return self.raw.call(*args[:3], translate(args[3]))
+        if cmd.startswith(".") and op == "delete" and len(args) > 2:
+            if str(args[2]) == "all" and cmd not in self.trees:
+                self.forget(cmd)
+            elif cmd in self.trees:
+                ids = {str(i) for i in self.raw.splitlist(args[2])}
+                for item in ids:
+                    self.labels.pop((cmd, "item", item, "-values"), None)
+            elif str(args[2]).isdigit():
+                self.labels.pop((cmd, "itemconfigure", str(args[2]), "-text"), None)
         if cmd.startswith(".") and cmd in self.choices:
             choices = self.choices[cmd]
             if op == "get":
@@ -274,9 +371,9 @@ class Display:
                 seq = self.raw.splitlist(args[i]) if isinstance(args[i], str) else args[i]
                 names = protected_names()
                 if seq and all(isinstance(v, str) for v in seq):
-                    mapping = {v if v in names else _catalog.get(v, v): v for v in seq}
+                    mapping = {v if v in names else translate(v, preserve=True): v for v in seq}
                     if len(mapping) == len(seq) and (
-                        widget in self.choices or any(k != v for k, v in mapping.items())
+                        widget in self.choices or any(v in _enum_values for v in seq)
                     ):
                         self.choices[widget] = mapping
                         data[i] = tuple(mapping)
@@ -316,4 +413,19 @@ class Display:
             ):
                 cells = self.raw.splitlist(value) if isinstance(value, str) else value
                 data[i + 1] = tuple(translate(v, preserve=True) for v in cells)
-        return self.raw.call(*data)
+        result = self.raw.call(*data)
+        if cmd.startswith(".") and isinstance(op, str):
+            if cmd in self.notebooks and op in ("add", "insert") and "-text" in args[:-1]:
+                page = args[2] if op == "add" else args[3]
+                self.labels[cmd, "tab", str(page), "-text"] = args[args.index("-text") + 1]
+            if op == "create" and "-text" in args[:-1]:
+                self.labels[cmd, "itemconfigure", str(result), "-text"] = args[args.index("-text") + 1]
+            if op in ("heading", "itemconfigure", "itemconfig", "tab") and "-text" in args[:-1]:
+                self.labels[cmd, op, str(args[2]), "-text"] = args[args.index("-text") + 1]
+            if cmd in self.trees and op in ("insert", "item") and "-values" in args[:-1]:
+                item = result if op == "insert" else args[2]
+                self.labels[cmd, "item", str(item), "-values"] = args[args.index("-values") + 1]
+            if op in ("add", "entryconfigure") and "-label" in args[:-1]:
+                index = self.raw.call(cmd, "index", "end") if op == "add" else args[2]
+                self.labels[cmd, "entryconfigure", str(index), "-label"] = args[args.index("-label") + 1]
+        return result
