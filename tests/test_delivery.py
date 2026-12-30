@@ -9,7 +9,7 @@ from trisbackup.notifications import windows as windows_module
 xml = ET.fromstring(windows_module.content("A & B", "<texto>"))
 assert xml.find("audio").attrib["silent"] == "true"
 assert xml.findall(".//text")[1].text == "<texto>"
-assert "Entrada" in delivery_module.describe("Entrada · Incidencia · En cuarentena")
+assert "DemoCam" in delivery_module.describe("DemoCam · Incidencia · En cuarentena")
 app = Mock()
 center = Mock()
 center.unread = 1
@@ -28,7 +28,7 @@ with (
     tray.balloon.assert_not_called()
     n.send.return_value = False
     tray.balloon.return_value = False
-    ui.send(n, tray, "Error", "Entrada", True)
+    ui.send(n, tray, "Error", "DemoCam", True)
     assert ui.pending
     ui.show.assert_not_called()
     tone.assert_not_called()
@@ -36,7 +36,7 @@ with (
     ui.remind()
     ui.remind()
     ui.show.assert_called_once()
-    ui.send(n, tray, "Error", "Entrada", True)
+    ui.send(n, tray, "Error", "DemoCam", True)
     assert (
         n.send.call_count == 3
         and tray.balloon.call_count == 1

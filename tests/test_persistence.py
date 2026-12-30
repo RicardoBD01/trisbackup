@@ -40,7 +40,7 @@ def check(base, stage):
                     (
                         str(i),
                         "2026-12-27 03:30:00" if i < 403 else "Anterior",
-                        "Entrada",
+                        "DemoCam",
                         "Nube",
                         "a/video" + str(i) + ".mp4",
                         275 + i,

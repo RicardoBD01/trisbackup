@@ -9,8 +9,8 @@ b = "2026-12-27 14:15:47"
 k = ("id", a, b)
 assert c.parse("Hueco en índice SD · " + a + " / " + b) == (a, b)
 assert not c.parse("Hueco · x")
-assert "breve" in c.describe("Entrada", k) and "breve" not in c.describe(
-    "Entrada", ("id", a, b[:-2] + "49")
+assert "breve" in c.describe("DemoCam", k) and "breve" not in c.describe(
+    "DemoCam", ("id", a, b[:-2] + "49")
 )
 r = c.measure([[(0, 6), (4, 9), (10, 12)], [(0, 9), (10, 16)], [(9, 10), (9, 10)]])
 assert r["covered"] == 11 and r["pending"] == 4 and r["pct"] == 68.75 and len(r["gaps"]) == 1

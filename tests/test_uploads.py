@@ -19,14 +19,14 @@ app.update()
 u.badge.event_generate("<Button-1>", x=14, y=14)
 app.update()
 assert book.select() == str(u.page)
-for alias in ["prueba", "prueba one"]:
+for alias in ["prueba", "demo cloud"]:
     # Upgrade progress with the data from the transfer received.
     def progress(pct):
         u.progress(dict(total=100, pct=pct, text=alias + "    MB"))
         app.update()
 
     progress(0)
-    u.file(dict(camera="Entrada", account=alias, path="Mi área/Prueba.mp4", size=99))
+    u.file(dict(camera="DemoCam", account=alias, path="Mi área/Prueba.mp4", size=99))
     k = u.row
     progress(0)
     assert u.row == k and u.tree.set(k, "Estado") == "Subiendo"
@@ -66,7 +66,7 @@ for alias in ["prueba", "prueba one"]:
         and u.tree.set(k, "Estado") == "Verificado"
     )
 progress(0)
-u.file(dict(camera="Entrada", account="prueba", path="Mi área/Prueba.mp4", size=99))
+u.file(dict(camera="DemoCam", account="prueba", path="Mi área/Prueba.mp4", size=99))
 k = u.row
 u.finish("Transferencia finalizada")
 assert u.tree.set(k, "Estado") == "Pendiente" and not u.active

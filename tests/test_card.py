@@ -41,11 +41,11 @@ assert (
 )
 assert cycle.scope30(dict(start="a", entire30=True)) != "a"
 assert (
-    paths_module.relative(dict(name="Cámara", cloud="Patio/Entrada", id="0123456789"))
-    == "Patio/Entrada/C_mara_01234567"
+    paths_module.relative(dict(name="Cámara", cloud="Patio/DemoCam", id="0123456789"))
+    == "Patio/DemoCam/C_mara_01234567"
 )
 r = SimpleNamespace(ac={"provider": "drive"}, stat=lambda path: dict(IsDir=True, ID="demo_123"))
-assert paths_module.lookup(r, dict(name="Entrada", cloud="", id="0123456789")).endswith(
+assert paths_module.lookup(r, dict(name="DemoCam", cloud="", id="0123456789")).endswith(
     "/folders/demo_123"
 )
 with TemporaryDirectory() as tmp:

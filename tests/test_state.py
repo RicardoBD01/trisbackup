@@ -26,13 +26,13 @@ with TemporaryDirectory() as tmp:
 
         add(1, "22:17:09", "22:31:49")
         j.render()
-        assert "45 min 20 s" in description(block_info("Entrada", *reports[-1], 60))
+        assert "45 min 20 s" in description(block_info("DemoCam", *reports[-1], 60))
         add(2, "22:31:49", "23:17:09")
         j.render()
         assert reports[-1] is None
         add(3, "23:21:00", "23:23:03")
         j.render()
-        assert "57 min 57 s" in description(block_info("Entrada", *reports[-1], 60))
+        assert "57 min 57 s" in description(block_info("DemoCam", *reports[-1], 60))
     a = [dict(id="a", alias="test")]
     c = [dict(id="c", account="a", name="Cam")]
     pair = dict(

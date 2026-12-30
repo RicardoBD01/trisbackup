@@ -8,7 +8,7 @@ from trisbackup.system.history import Store
 
 with TemporaryDirectory() as tmp:
     s = Store(Path(tmp))
-    item = dict(camera="Entrada", account="A", path="Entrada/video.mp4", size=5000)
+    item = dict(camera="DemoCam", account="A", path="DemoCam/video.mp4", size=5000)
     s.put("1", item, "En pausa")
     s.put("2", dict(item, account="B"), "En pausa")
     s.put("3", item, "Subiendo")

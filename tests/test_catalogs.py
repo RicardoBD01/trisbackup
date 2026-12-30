@@ -33,35 +33,35 @@ def check_sources():
 
 # Check the same event after switching languages without a window restart.
 def switch(start):
-    localization.install(SimpleNamespace(tk=None), start, {"cams": [dict(name="Entrada")]})
+    localization.install(SimpleNamespace(tk=None), start, {"cams": [dict(name="DemoCam")]})
     for code in ("en", "es", "en", "es"):
         localization.set_notice_language(code)
         english = code == "en"
         title = message_text("activity.backup_complete")
-        body = "Entrada → prueba one · Video e índice verificados. Pulsa para abrir la Biblioteca."
+        body = "DemoCam → demo cloud · Video e índice verificados. Pulsa para abrir la Biblioteca."
         for label in [*preferences.EVENTS.values(), *preferences.TITLES.keys()]:
             assert (localization.notice(label) != label) == english
         xml = fromstring(windows.content(title, body))
         assert [n.text for n in xml.findall(".//text")] == (
             [
                 "Backup complete",
-                "Entrada → prueba one · Video and index verified. Click to open the Library.",
+                "DemoCam → demo cloud · Video and index verified. Click to open the Library.",
             ]
             if english
             else [title, body]
         )
-        warning = delivery.describe("ERROR · Entrada · Cámara sin conexión.")
+        warning = delivery.describe("ERROR · DemoCam · Cámara sin conexión.")
         actual = localization.notice(warning)
-        assert "Entrada" in actual and ("Could not connect" in actual) == english
+        assert "DemoCam" in actual and ("Could not connect" in actual) == english
         assert localization.translate(actual) == actual
         assert localization.notice(
-            message_text("activity.clips_without_backups_open_pending_to_choose", "Entrada", "8")
-        ).startswith("Entrada · 8 " + ("clips" if english else "fragmentos"))
-        sample = "Entrada · Hueco en la tarjeta de 6 min 10 s · 10:10:00 → 10:16:10"
+            message_text("activity.clips_without_backups_open_pending_to_choose", "DemoCam", "8")
+        ).startswith("DemoCam · 8 " + ("clips" if english else "fragmentos"))
+        sample = "DemoCam · Hueco en la tarjeta de 6 min 10 s · 10:10:00 → 10:16:10"
         assert ("SD card gap of 6 min" in localization.notice(sample)) == english
         assert (
             "One clip has no backup"
-            in localization.notice(message_text("activity.pending_clip", "Entrada"))
+            in localization.notice(message_text("activity.pending_clip", "DemoCam"))
         ) == english
         assert (localization.translate(title) == "Backup complete") == (start == "en")
 

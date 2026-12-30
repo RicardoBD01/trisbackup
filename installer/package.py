@@ -131,6 +131,7 @@ def build_package():
         if i == 0:
             exe = fid
         if name == "Guide.txt":
+            app.add_file("LICENSE.txt", str(out / "source/LICENSE"))
             app.add_file("Guide-CloudID.txt", str(out / "source/assets/guides/cloudid.txt"))
     add(
         "Registry",

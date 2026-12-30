@@ -10,8 +10,8 @@ from trisbackup.notifications import preferences, windows
 from trisbackup.ui import administration
 
 profile = {
-    "cams": [{"name": "Entrada", "cloud": "Casa/Inicio"}],
-    "accounts": [{"alias": "prueba one"}],
+    "cams": [{"name": "DemoCam", "cloud": "Casa/Inicio"}],
+    "accounts": [{"alias": "demo cloud"}],
 }
 
 
@@ -36,8 +36,8 @@ def check_widgets():
         assert button.cget("text") == "Cambiar selección"
         assert root.tk.raw.call(button._w, "cget", "-text") == "Change selection"
         table = ttk.Treeview(root, columns=["name", "state"])
-        item = table.insert("", "end", values=("Entrada", "Sin conexión"))
-        assert table.item(item, "values") == ("Entrada", "Offline")
+        item = table.insert("", "end", values=("DemoCam", "Sin conexión"))
+        assert table.item(item, "values") == ("DemoCam", "Offline")
         values = ("Local", "Local + VMS", "CloudID vía VMS")
         selected = tk.StringVar(root, values[2])
         box = ttk.Combobox(root, values=values, textvariable=selected, state="readonly")
@@ -52,13 +52,13 @@ def check_widgets():
         assert language.translate("20,2 de 31,4 MB") == "20.2 of 31.4 MB"
         assert language.translate("0,4 Mbps") == "0.4 Mbps"
         assert language.translate("1   Elige el intervalo") == "1   Choose a time range"
-        assert language.translate("Cuenta · prueba one") == "Account · prueba one"
+        assert language.translate("Cuenta · demo cloud") == "Account · demo cloud"
         assert (
             language.translate("Origen · C:\\Videos\\Inicio\\Subidas.mp4")
             == "Source · C:\\Videos\\Inicio\\Subidas.mp4"
         )
         assert language.translate("Carpeta · Casa/Inicio") == "Folder · Casa/Inicio"
-        assert language.translate("¿Quitar Entrada?") == "Remove Entrada?"
+        assert language.translate("¿Quitar DemoCam?") == "Remove DemoCam?"
         assert language.translate("Respaldo automático") == "Automatic backup"
     finally:
         root.destroy()
@@ -69,13 +69,13 @@ def check_language(code):
     language.install(SimpleNamespace(tk=None), code, profile)
     english = code == "en"
     title = "Respaldo completado"
-    body = "Entrada → prueba one · Video e índice verificados. Pulsa para abrir la Biblioteca."
+    body = "DemoCam → demo cloud · Video e índice verificados. Pulsa para abrir la Biblioteca."
     toast = fromstring(windows.content(title, body))
     texts = [n.text for n in toast.findall(".//text")]
     assert texts == (
         [
             "Backup complete",
-            "Entrada → prueba one · Video and index verified. Click to open the Library.",
+            "DemoCam → demo cloud · Video and index verified. Click to open the Library.",
         ]
         if english
         else [title, body]

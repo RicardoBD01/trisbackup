@@ -44,7 +44,7 @@ class Fake:
 # Executs maintenance test operation and communicates its result.
 def run(base, provider):
     a = dict(id="a" * 32, alias="demo", days=0, gb=0, provider=provider)
-    cam = dict(id="b" * 32, name="Entrada", direct=True, dir=str(base), mins=60, account=a["id"])
+    cam = dict(id="b" * 32, name="DemoCam", direct=True, dir=str(base), mins=60, account=a["id"])
     profiles = dict(accounts=[a], cams=[cam], interval=37, consent="yes")
     lib.atomic(base / "profiles.json", profiles)
     lib.atomic(base / "appearance.json", dict(dark=True))
@@ -67,7 +67,7 @@ def run(base, provider):
         ),
     )
     job.db.commit()
-    stem = a["id"] + "/Entrada_bbbbbbbb/2026-12-25/120500_60min_" + key("test")[:16]
+    stem = a["id"] + "/DemoCam_bbbbbbbb/2026-12-25/120500_60min_" + key("test")[:16]
     fs = [
         dict(path=stem + ext, size=32, rid=ext, modified="date", hashes={})
         for ext in [".mp4", ".csv"]
@@ -76,7 +76,7 @@ def run(base, provider):
     lib.atomic(
         index,
         dict(
-            entries=[dict(files=fs, mins=60, name="Entrada", b="2026-12-25 12:05:00", moves=0)],
+            entries=[dict(files=fs, mins=60, name="DemoCam", b="2026-12-25 12:05:00", moves=0)],
             app=64,
         ),
     )

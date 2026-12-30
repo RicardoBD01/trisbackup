@@ -25,7 +25,7 @@ def migrate(home):
     camera = dict(
         id="abcdef" + "1" * 26,
         dir=str(cam),
-        name="Entrada",
+        name="DemoCam",
         account="account",
         start="2026-01-01 00:00:00",
     )
@@ -39,7 +39,7 @@ def migrate(home):
         (folder / "historial.sqlite").touch()
         (folder / "Originales" / "clip.h26x").write_bytes(b"unchanged")
     local = cam / "Tandas31" / "custom" / "Videos" / "video.mp4"
-    remote = "user-folder/Entrada/video.mp4"
+    remote = "user-folder/DemoCam/video.mp4"
     with closing(sqlite3.connect(source / "nube.sqlite")) as db, db:
         db.execute("create table catalog(account,code,data)")
         db.execute(
@@ -55,7 +55,7 @@ def migrate(home):
     stored = json.loads((dest / "profiles.json").read_text())
     new = stored["cams"][0]
     assert signature(stored) == stored["consent"] and scope(camera) == scope(new)
-    assert stored["language"] == "en" and new["name"] == "Entrada"
+    assert stored["language"] == "en" and new["name"] == "DemoCam"
     assert (dest / "library/account/index.json").exists()
     assert (dest / "sessions/pending.bin").read_bytes() == b"session"
     assert (dest / ("plan-" + scope(new) + ".json")).read_text() == "paused"

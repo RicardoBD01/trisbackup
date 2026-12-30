@@ -25,7 +25,7 @@ with TemporaryDirectory() as tmp:
     assert not x.text() and Progress(tmp).rates == x.rates
     tip = tooltip(
         {
-            k: dict(text="Entrada", pct=50, total=4000000, done=2000000, speed=1000000)
+            k: dict(text="DemoCam", pct=50, total=4000000, done=2000000, speed=1000000)
             for k in ("down", "up")
         },
         "",

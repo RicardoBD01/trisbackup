@@ -1,28 +1,34 @@
-# Verify the bundled toolchain and run an isolated Windows build.
+# Bootstrap an isolated Windows build without installing Python system-wide.
 param(
-    [ValidateSet('build','test','environment')]
-    [string]$Action = 'build'
+    [ValidateSet('environment','test','smoke','run','build')]
+    [string]$Action = 'build',
+    [string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'TrisBackupBuild'),
+    [string]$Language
 )
 $ErrorActionPreference = 'Stop'
-$archive = Join-Path $PSScriptRoot 'tools\python.zip'
-$digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
-if ($digest -ne 'B5AE3DFB898146E447D3758082D0E82A7F0770751898771797B7ED857F6829BD') { throw 'Python archive checksum mismatch.' }
-$cache = Join-Path ([IO.Path]::GetTempPath()) ("tb-" + $digest.Substring(0,12))
-$marker = Join-Path $cache 'listo'
-if (!(Test-Path -LiteralPath $marker)) {
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    if (Test-Path -LiteralPath $cache) { throw 'The build cache is incomplete. Check the extracted Python environment.' }
-    [IO.Compression.ZipFile]::ExtractToDirectory($archive,$cache)
-    Set-Content -LiteralPath $marker -Value $digest
+if (-not [Environment]::Is64BitOperatingSystem) { throw 'Windows x64 is required.' }
+$CacheDir = [IO.Path]::GetFullPath($CacheDir)
+[IO.Directory]::CreateDirectory($CacheDir) | Out-Null
+$sha = '51ce1061f62891598a63d3adefd55d4e6381ac82f2d2dbc7fe352511789831da'
+$url = 'https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz'
+$runtime = Join-Path $CacheDir ('cpython-' + $sha.Substring(0,12))
+$python = Join-Path $runtime 'python\python.exe'
+$archive = "$runtime.tar.gz"
+if (!(Test-Path -LiteralPath $python -PathType Leaf)) {
+    if (!(Test-Path -LiteralPath $archive -PathType Leaf)) {
+        Write-Host 'Downloading standalone CPython 3.12.16 for Windows x64'
+        $download = "$archive.$PID.part"
+        & "$env:SystemRoot\System32\curl.exe" --disable --fail --location --proto '=https' --retry 3 --max-time 300 --output $download $url
+        if ($LASTEXITCODE -ne 0) { throw 'Python download failed.' }
+        if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $sha) { throw 'Python checksum mismatch.' }
+        Move-Item -LiteralPath $download -Destination $archive
+    }
+    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $sha) { throw "Invalid archive: $archive" }
+    $stage = "$runtime.$([guid]::NewGuid().ToString('N'))"
+    [IO.Directory]::CreateDirectory($stage) | Out-Null
+    & "$env:SystemRoot\System32\tar.exe" -xzf $archive -C $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Python extraction failed.' }
+    [IO.Directory]::Move($stage, $runtime)
 }
-$python = Join-Path $cache 'python.exe'
-$original = $env:PATH
-Push-Location -LiteralPath $PSScriptRoot
-try {
-    $env:PATH = (Join-Path $PSScriptRoot 'tools\ffmpeg') + ';' + $original
-    & $python -I -B -X utf8 -u (Join-Path $PSScriptRoot 'tools\build.py') $Action
-    if ($LASTEXITCODE -ne 0) { throw "Failed step $Action." }
-} finally {
-    $env:PATH = $original
-    Pop-Location
-}
+& $python -I -B -X utf8 -u (Join-Path $PSScriptRoot 'tools\bootstrap.py') $Action $CacheDir $sha $Language
+if ($LASTEXITCODE -ne 0) { throw "Failed step $Action." }

@@ -10,7 +10,7 @@ from trisbackup.ui import diagnostics as alerts
 start = "2026-12-29 09:40:24"
 end = "2026-12-29 09:40:32"
 stamp = "2026-12-29 10:28:06"
-body = f"Entrada · Incidencia · {start} · Solapamiento · En cuarentena · Coinciden 0:00:08"
+body = f"DemoCam · Incidencia · {start} · Solapamiento · En cuarentena · Coinciden 0:00:08"
 event = (stamp, "Incidencia", body)
 error = (stamp, "Error", body)
 anonymous = (stamp, "Error", f"Solapamiento · 2026-12-29 09:41:18 / {start}")
@@ -25,25 +25,25 @@ def classify(notice, issues):
 
 # Require a unique source and a known interpretation of each recovery.
 def check_recovery():
-    current = {"Entrada": [recovered]}
+    current = {"DemoCam": [recovered]}
     assert classify(event, {}) == alerts.ACTION
-    assert classify(event, {"Entrada": [open_clip]}) == alerts.ACTION
+    assert classify(event, {"DemoCam": [open_clip]}) == alerts.ACTION
     assert classify(event, current) == alerts.DONE
     assert classify(error, current) == alerts.DONE
     assert classify(anonymous, current) == alerts.DONE
     assert classify(event, {"Patio": [recovered]}) == alerts.ACTION
-    assert classify(event, {"Entrada": [recovered, open_clip]}) == alerts.ACTION
+    assert classify(event, {"DemoCam": [recovered, open_clip]}) == alerts.ACTION
     assert classify(anonymous, {**current, "Patio": [open_clip]}) == alerts.ACTION
     assert classify(event, {**current, "Patio": [open_clip]}) == alerts.DONE
-    assert classify(event, {"Entrada": [("other", end, end, *recovered[3:])]}) == alerts.ACTION
-    assert classify(event, {"Entrada": [(*recovered[:4], "Reintentar", "")]}) == alerts.ACTION
-    assert classify(event, {"Entrada": [(*recovered[:3], "Otro", "Recuperado", "")]}) == alerts.ACTION
+    assert classify(event, {"DemoCam": [("other", end, end, *recovered[3:])]}) == alerts.ACTION
+    assert classify(event, {"DemoCam": [(*recovered[:4], "Reintentar", "")]}) == alerts.ACTION
+    assert classify(event, {"DemoCam": [(*recovered[:3], "Otro", "Recuperado", "")]}) == alerts.ACTION
     assert alerts.state(event, {alerts.token(event)}, [], {})[0] == alerts.DONE
     truncated = (stamp, "Error", body.replace("Solapamiento", "Archivo truncado"))
     assert classify(truncated, current) == alerts.ACTION
     clock = (*recovered[:3], "Reloj coincidente", "Cubierto", "")
-    assert classify(truncated, {"Entrada": [clock]}) == alerts.DONE
-    assert classify(event, {"Entrada": [clock]}) == alerts.DONE
+    assert classify(truncated, {"DemoCam": [clock]}) == alerts.DONE
+    assert classify(event, {"DemoCam": [clock]}) == alerts.DONE
     assert [s for _, s, _ in alerts.list54([error, event], set(), [], current)] == [
         alerts.DONE,
         alerts.DONE,
@@ -67,16 +67,16 @@ def check_counter(code, labels):
 
 # A failed SD connection must not imply the recordings disappeared.
 def check_batch_errors():
-    error = "ERROR · Entrada · Cámara sin conexión. Se reintentará en el próximo ciclo."
+    error = "ERROR · DemoCam · Cámara sin conexión. Se reintentará en el próximo ciclo."
     fallback = "Faltan fragmentos."
     assert batch_failure([], fallback) == fallback
     assert batch_failure(["Detalle"], fallback) == fallback + " Detalle"
     result = batch_failure(["Detalle", error], fallback)
     assert result == error
     summary = describe(result)
-    assert summary == "No se pudo conectar con Entrada. Comprueba la conexión de la cámara."
+    assert summary == "No se pudo conectar con DemoCam. Comprueba la conexión de la cámara."
     assert localization.translate(summary, code="en") == (
-        "Could not connect to Entrada. Check the camera connection."
+        "Could not connect to DemoCam. Check the camera connection."
     )
 
 

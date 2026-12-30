@@ -9,11 +9,11 @@ from trisbackup.notifications import windows as windows_module
 from trisbackup.ui.transfers import State
 
 s = State()
-u = meter("up", "prueba one", s.observe)
+u = meter("up", "demo cloud", s.observe)
 u(0, 336761576)
 u.file(
-    camera="Entrada",
-    account="prueba one",
+    camera="DemoCam",
+    account="demo cloud",
     path="folder/094138_secret.mp4",
     begin54="2026-12-29 09:41:38",
     end54="2026-12-29 10:41:38",
@@ -22,7 +22,7 @@ u.file(
 s.observe(
     dict(
         kind="up",
-        name54="prueba one",
+        name54="demo cloud",
         bytes29=194000000,
         total=336761576,
         pct=57.6,
@@ -32,8 +32,8 @@ s.observe(
 )
 t = describe(s.rows)
 for word in [
-    "Entrada",
-    "prueba one",
+    "DemoCam",
+    "demo cloud",
     "09:41:38–10:41:38",
     "57,6 %",
     "194,0 de 336,8 MB",
@@ -44,8 +44,8 @@ assert "secret" not in t
 u.file(checking=True)
 assert "Verificando" in describe(s.rows)
 u.file(
-    camera="Entrada",
-    account="prueba one",
+    camera="DemoCam",
+    account="demo cloud",
     path="test.csv",
     begin54="2026-12-29 09:41:38",
     end54="2026-12-29 10:41:38",
@@ -83,7 +83,7 @@ for visible in [True, False]:
     toast.close()
 from trisbackup.ui import diagnostics as st
 
-body = "Entrada · Incidencia · 2026-12-29 09:40:00 · Archivo truncado · En cuarentena · Límites de reloj inciertos"
+body = "DemoCam · Incidencia · 2026-12-29 09:40:00 · Archivo truncado · En cuarentena · Límites de reloj inciertos"
 events = [
     ("10:34", "Error", body),
     ("10:28", "Incidencia", body),
@@ -151,5 +151,5 @@ t.close()
 with patch.object(delivery_module, "foreground", return_value=False):
     delivery = delivery_module.Delivery(Mock(), Mock(), {}, Mock())
     delivery.mode57 = 2
-    delivery.send(Mock(last_mode=0), None, "Respaldo completado", "Entrada")
+    delivery.send(Mock(last_mode=0), None, "Respaldo completado", "DemoCam")
     assert not delivery.pending

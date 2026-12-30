@@ -31,13 +31,13 @@ class AlternativesAndAlerts(unittest.TestCase):
         action = Mock()
         front.return_value = False
         for i in range(2):
-            d.fallback("Listo", "Entrada", action)
+            d.fallback("Listo", "DemoCam", action)
         d.remind()
         d.show.assert_not_called()
         front.return_value = True
         d.remind()
         d.remind()
-        d.show.assert_called_once_with("Listo", "Entrada", action, False, False)
+        d.show.assert_called_once_with("Listo", "DemoCam", action, False, False)
         d.show.reset_mock()
         front.return_value = False
         d.fallback("Uno", "A")
@@ -58,8 +58,8 @@ class AlternativesAndAlerts(unittest.TestCase):
         d = delivery_module.Delivery(Mock(), Mock(unread=1), {}, Mock())
         d.mode57 = 1
         native = Mock()
-        d.send(native, None, "Respaldo completado", "Entrada")
-        d.fallback("Respaldo completado", "Entrada")
+        d.send(native, None, "Respaldo completado", "DemoCam")
+        d.fallback("Respaldo completado", "DemoCam")
         self.assertEqual(len(d.saved57), 1)
         d.settings = {"alerts55": {"backup": "Sin aviso"}}
         d.send(native, None, "Respaldo completado", "Otra")

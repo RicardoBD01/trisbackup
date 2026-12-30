@@ -1,0 +1,67 @@
+# Build from tracked files only. Only a matching release tag can publish assets.
+name: Windows
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        action: [test, build]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag must match VERSION' }
+      - name: Prepare dependencies and run ${{ matrix.action }}
+        shell: pwsh
+        run: powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -Action ${{ matrix.action }}
+      - name: Save validated installer
+        if: matrix.action == 'build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            dist/*/TrisBackup.msi
+            dist/*/TrisBackup.msi.sha256
+
+  release:
+    needs: validate
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: release
+      - name: Publish MSI and matching checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "release/${GITHUB_REF_NAME#v}"
+          sha256sum --check TrisBackup.msi.sha256
+          gh release create "$GITHUB_REF_NAME" TrisBackup.msi TrisBackup.msi.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Tris Backup ${GITHUB_REF_NAME#v}" \
+            --notes "Windows x64. Download TrisBackup.msi and install FFmpeg separately for video processing. [Installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#install-on-windows) · [Changes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"

@@ -32,11 +32,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert values == [str(i) for i in range(51, -1, -1)]
     assert store.rows(0, "Hora", False, True)[-1][0] == "0"
     assert store.rows(0, "MB", False, True)[0][0] == "0"
-    e = ("2026-12-28 21:00:00", "Error", "ERROR · Entrada · Cámara sin conexión")
-    q = {"Entrada": []}
+    e = ("2026-12-28 21:00:00", "Error", "ERROR · DemoCam · Cámara sin conexión")
+    q = {"DemoCam": []}
     assert s.state(e, set(), [], q)[0] == s.ACTION
     assert s.state(e, set(), [("2026-12-28 22:00:00", "Patio → otra")], q)[0] == s.ACTION
-    assert s.state(e, set(), [("2026-12-28 22:00:00", "Entrada → nube")], q)[0] == s.DONE
+    assert s.state(e, set(), [("2026-12-28 22:00:00", "DemoCam → nube")], q)[0] == s.DONE
     s.toggle(base, e)
     assert s.state(e, s.marked(base), [], q)[0] == s.DONE
     s.toggle(base, e)

@@ -11,18 +11,18 @@ from trisbackup.cameras import network
 from trisbackup.playback.calendar import camera_time, offset
 
 with (
-    patch.object(network, "discover", return_value=["192.168.9.107", "192.168.9.110"]),
+    patch.object(network, "discover", return_value=["10.0.0.107", "10.0.0.110"]),
     patch.object(
         network, "identity", side_effect=lambda ip, *a: "original" if ip.endswith("110") else "otra"
     ),
 ):
-    assert network.resolve("192.168.9.103", "original") == ("192.168.9.110", "original")
+    assert network.resolve("10.0.0.103", "original") == ("10.0.0.110", "original")
     try:
-        network.resolve("192.168.9.103", "desconocida")
+        network.resolve("10.0.0.103", "desconocida")
         raise AssertionError()
     except ConnectionError:
         pass
-assert network.local("192.168.9.103") and not network.local("8.8.8.8")
+assert network.local("10.0.0.103") and not network.local("8.8.8.8")
 with tempfile.TemporaryDirectory() as td:
     j = Backup(Path(td))
     c = dict(start="2026-12-20 00:00:00")
@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as td:
         patch.object(j, "delay") as wait,
         patch.object(j, "_sync", side_effect=[TimeoutError(), ConnectionError(), 123]),
     ):
-        j.address = "192.168.9.110"
+        j.address = "10.0.0.110"
         assert j.sync("", None, None, None) == 123 and wait.call_count == 2
     with (
         patch.object(j, "delay") as wait,

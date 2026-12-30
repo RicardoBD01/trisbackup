@@ -1,4 +1,5 @@
 # Run tests, package the application and snapshot the release.
+import ast
 import datetime
 import hashlib
 import os
@@ -19,7 +20,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-# Run a compilation stage and stop delivery if you miss.
+# Stop the build if any command fails.
 def run(cmd, cwd):
     subprocess.run(cmd, cwd=cwd, check=True)
 
@@ -42,7 +43,29 @@ def tests(src):
         raise SystemExit(1)
 
 
-# Pack the application and valid the installer dialogues before posting them.
+# Check both UI languages without opening a normal profile or running backups.
+def smoke(command):
+    for language in ("es", "en"):
+        with tempfile.TemporaryDirectory(prefix="tris-smoke-") as folder:
+            result = subprocess.run(
+                command + ["--prueba-inicio", "--language", language],
+                cwd=folder,
+                capture_output=True,
+                timeout=90,
+            )
+            profile = Path(folder) / "test_profile"
+            error = profile / "startup_error.txt"
+            if error.exists():
+                raise RuntimeError(error.read_text(encoding="utf8"))
+            if result.returncode or b"Traceback" in result.stderr:
+                raise RuntimeError(result.stderr.decode("utf8", errors="replace"))
+            state = ast.literal_eval((profile / "startup.ok").read_text(encoding="utf8"))
+            if state[:2] != (8, 0):
+                raise RuntimeError(f"Unexpected startup state for {language}: {state}")
+            print("Startup OK", language)
+
+
+# Package the application and validate the installer dialogs.
 def package(src, work, name):
     stage = src.parent
     run(
@@ -60,6 +83,7 @@ def package(src, work, name):
         ],
         src,
     )
+    smoke([stage / "TrisBackup.exe"])
     run(PYTHON + ["-m", "installer.package"], src)
     run(PYTHON + ["-m", "installer.validate_msi", str(stage / "TrisBackup.msi"), name], src)
     for filename in ("TrisBackup.exe", "TrisBackup.msi", "rclone.exe"):
@@ -73,6 +97,10 @@ def publish(stage, name):
     if out.exists():
         out = out / "builds" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     shutil.copytree(stage, out)
+    filename = "TrisBackup.msi"
+    (out / (filename + ".sha256")).write_text(
+        f"{digest(out / filename)}  {filename}\n", encoding="ascii"
+    )
     hashes = [
         digest(f) + "  " + f.relative_to(out).as_posix()
         for f in sorted(out.rglob("*"))
@@ -119,13 +147,25 @@ def build(action):
             "build.ps1",
             "README.md",
             "tools/build.py",
+            "tools/bootstrap.py",
+            ".gitignore",
+            ".gitattributes",
+            "AGENTS.md",
+            "CHANGELOG.md",
+            "CONTRIBUTING.md",
+            "LICENSE",
+            "SECURITY.md",
         ):
             (src / item).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / item, src / item)
         shutil.copy2(ROOT / "VERSION", stage)
-        if action == "test":
-            shutil.copytree(ROOT / "components", src / "components")
-            tests(src)
+        if action in ("test", "smoke"):
+            (src / "components").mkdir()
+            shutil.copy2(ROOT / "components/rclone.exe", src / "components")
+            if action == "test":
+                tests(src)
+            else:
+                smoke(PYTHON + [src / "application.py"])
             return
         shutil.copy2(ROOT / "components" / "rclone.exe", stage)
         package(src, work, name)

@@ -28,11 +28,11 @@ def run(base):
             ("87654321", 60, "Casa"),
         ]:
             start = datetime(2026, 12, 25, 12)
-            group = ac["id"] + "/" + scope + "/Entrada_" + ident
+            group = ac["id"] + "/" + scope + "/DemoCam_" + ident
             path = group + "/2026-12-25/120000_" + str(minutes) + "min_" + "a" * 16 + ".mp4"
             entries.append(
                 dict(
-                    name="Entrada",
+                    name="DemoCam",
                     scope=scope,
                     mins=minutes,
                     files=[dict(path=path, size=5)],

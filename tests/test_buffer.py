@@ -12,7 +12,7 @@ from trisbackup.playback.timeline import group_cards
 
 
 # Keeping track of the result of the operation.
-def record(k, cam="Entrada_94a8beac", name="Entrada"):
+def record(k, cam="DemoCam_abcdef01", name="DemoCam"):
     return dict(
         aid=k,
         origin=k,
@@ -65,7 +65,7 @@ def run(base):
         raise AssertionError()
     except InterruptedError:
         pass
-    clips = [record("A"), record("B"), record("C", "Entrada_11111111")]
+    clips = [record("A"), record("B"), record("C", "DemoCam_11111111")]
     assert len(group_cards(clips)) == 2 and len(group_cards(clips, "B")) == 1
     assert len(next(iter(group_cards(clips, "B").values()))) == 1
     print(

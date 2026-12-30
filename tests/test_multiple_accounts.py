@@ -96,7 +96,7 @@ with tempfile.TemporaryDirectory() as d:
         a = dict(id=aid, provider=provider, alias=provider, days=0, gb=0)
         accounts.append(a)
         clients[aid] = Fake(a)
-        ip = "192.168.9." + str(i + 10)
+        ip = "10.0.0." + str(i + 10)
         folders[ip] = str(base / str(i))
         cams.append(
             dict(

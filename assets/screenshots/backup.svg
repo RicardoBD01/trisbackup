@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 182" role="img" aria-labelledby="title">
+  <title id="title">Example backup workflow with fictional data</title>
+  <rect width="960" height="182" rx="18" fill="#10182d"/>
+  <g font-family="Segoe UI,Arial,sans-serif">
+    <text x="24" y="36" font-size="15" font-weight="600" fill="#a3cfff" letter-spacing="2">TRIS BACKUP   /   FIRST BACKUP</text>
+    <g transform="translate(24 54)">
+      <rect width="284" height="108" rx="12" fill="#202f4c"/>
+      <text x="18" y="28" font-size="15" font-weight="bold" fill="#a3cfff">01   Camera</text>
+      <text x="18" y="61" font-size="21" font-weight="600" fill="#fff">Front door · 5 min</text>
+      <text x="18" y="87" font-size="16" fill="#cee1ff">Completed SD recording</text>
+    </g>
+    <g transform="translate(338 54)">
+      <rect width="284" height="108" rx="12" fill="#202f4c"/>
+      <text x="18" y="28" font-size="15" font-weight="bold" fill="#a3cfff">02   Destination</text>
+      <text x="18" y="61" font-size="21" font-weight="600" fill="#fff">OneDrive · Home</text>
+      <text x="18" y="87" font-size="16" fill="#cee1ff">Folder: Home/Entrance</text>
+    </g>
+    <g transform="translate(652 54)">
+      <rect width="284" height="108" rx="12" fill="#202f4c"/>
+      <text x="18" y="28" font-size="15" font-weight="bold" fill="#75ecd1">03   Library</text>
+      <text x="18" y="61" font-size="21" font-weight="600" fill="#fff">Video + motion index</text>
+      <text x="18" y="87" font-size="16" fill="#cee1ff">MP4 and CSV verified</text>
+    </g>
+  </g>
+  <path d="M317 102l6 6-6 6m314-12 6 6-6 6" fill="none" stroke="#75ecd1" stroke-width="3"/>
+</svg>

@@ -1,127 +1,160 @@
 # Tris Backup
 
-A Windows desktop app for backing up recordings from compatible network cameras to **OneDrive or Google Drive**. Keep a separate destination for each camera, recover older footage from the SD card, and play verified cloud recordings by date and time. You can close the main window while backups continue in the notification area.
+Back up recordings from a compatible camera’s SD card to **your own OneDrive or Google Drive account**. Tris Backup runs on Windows, groups clips into MP4 videos, and keeps a CSV index of motion events when the camera supplies them. Browse the cloud library by camera, date, and time, then play or download the footage you need.
 
-**[Quick start](assets/guides/guide.txt)** · **[Google Drive setup](assets/html/google_drive_oauth.html)** · **[Optional CloudID integration](assets/guides/cloudid.txt)**
+[Install](#install-on-windows) · [Make a first backup](#make-a-first-backup) · [Recover older footage](#recover-older-footage) · [Troubleshoot](#troubleshooting) · [Build and modify](#build-and-modify)
 
-## How a recording reaches your library
+## Will it work with my camera?
+
+Tris Backup is an independent desktop application tested on **64-bit Windows 11** with cameras used through Tris Home. Compatibility depends on the camera model and firmware. Test one short recording before scheduling a large backup.
+
+| What you have | How to connect |
+| --- | --- |
+| A camera on the same network | Use **Local**. The PC needs a route to the camera’s private IPv4 address, the device username and password, and access to SD recordings over DVRIP. Discovery alone cannot confirm recording access. |
+| A camera at another location | Use a routed VPN that can reach the camera’s network. The VPN must already be connected. |
+| Recordings downloaded with VMS | Point the VMS import profile at the download folder and match the device alias. Tris Backup recognizes completed VMS `.h265` exports. **Local + VMS** can also fetch recordings directly from the camera. |
+| Only the mobile app’s remote connection | Direct CloudID access is experimental. It depends on a compatible external SDK and may require vendor approval. Read the [CloudID guide](assets/guides/cloudid.txt) before enabling it. |
+
+The PC can catch up after being off, provided the recordings are still on the SD card. **If the card overwrites a clip before the PC copies it, Tris Backup cannot retrieve it from the card.**
+
+## Install on Windows
+
+**[Download TrisBackup.msi](https://github.com/RicardoBD01/trisbackup/releases/latest/download/TrisBackup.msi)** · [SHA-256 checksum](https://github.com/RicardoBD01/trisbackup/releases/latest/download/TrisBackup.msi.sha256) · [All releases](https://github.com/RicardoBD01/trisbackup/releases)
+
+Download both files from the same release. In PowerShell, run `Get-FileHash .\TrisBackup.msi -Algorithm SHA256` in the download folder and compare the hash with the first value in the `.sha256` file. If they differ, stop. GitHub’s **Code → Download ZIP** contains source for [building the MSI](#build-the-windows-installer).
+
+1. **Check FFmpeg.** Run `ffmpeg -version` in PowerShell. If it is missing, add the folder containing `ffmpeg.exe` to your user `PATH` and reopen PowerShell to check again. You can use [FFmpeg for Windows](https://ffmpeg.org/download.html#build-windows). Tris Backup also checks `%ProgramFiles%\VMS\ffmpeg.exe`.
+2. **Run `TrisBackup.msi`** as the Windows user who will run backups. Choose the installation folder and shortcuts. The installer includes the application, its Python runtime, rclone, and help files. FFmpeg is a separate runtime requirement. VMS is optional.
+3. **Switch to English if desired.** The installer and initial interface are in Spanish. Open **Configuración → Apariencia → Idioma / Language**, choose **English**, and click **Guardar cambios**. New alerts change language immediately. Choose **Salir** from the icon by the clock, then reopen Tris Backup to switch the rest of the interface.
+
+**Updating an existing installation?** Finish or pause transfers and choose **Quit Tris Backup**. Closing the window keeps the app running in the notification area. Run a newer MSI under the same Windows account. It reuses the installation folder and preserves your profiles. An installer for the same version stops after a notice.
+
+## Make a first backup
+
+![Illustrated workflow with fictional data showing a camera, a cloud account and a verified MP4 and CSV](assets/screenshots/backup.svg)
+
+Start with a camera that has a few minutes of completed recordings. The sync mode applies to all cameras. Choose **Manual** for a controlled test or **Automatic** to start checking for recordings when you save.
+
+1. Open **Get started** and confirm that FFmpeg and rclone are available.
+2. Go to **Home → Accounts and cameras → Link account**. Choose OneDrive or Google Drive, set a unique alias, and finish authorization in the browser. Keep Tris Backup open until the account appears. For a personal Google OAuth client, open the [Google Drive guide](assets/html/google_drive_oauth.html) in a browser from the source folder, or open `Google-Drive-OAuth.html` in the installation folder.
+3. Choose **Add camera**. Enter a name, the local IP address, and the camera’s own credentials. The Tris Home account password is separate. Choose a local working folder with enough room for original clips and the assembled video.
+4. Select one linked account for this camera and optionally a cloud subfolder such as `Home/Entrance`. For a short test, choose a start time with at least five minutes of completed footage, set the block length to five minutes, and select **Manual**. Save the profile.
+5. In **My backup**, click **Back up now** if you chose Manual. Open **Uploads** and wait for both the MP4 and CSV to show **Verified**.
+6. Open **Library**, select the account and camera, and play the recording. In **Playback**, choose **Complete MP4** and a new filename to save the whole video. Use **Export segment** for a shorter clip.
 
 ```mermaid
 flowchart LR
-    A["Camera SD card"] -->|Local network or routed VPN| B["Local staging"]
-    V["Completed VMS export"] --> B
-    B --> C["MP4 video and motion CSV"]
-    C --> D{"Camera destination"}
-    D --> E["OneDrive"]
-    D --> F["Google Drive"]
-    E --> G["Verify and index"]
-    F --> G
-    G --> H["Library, playback and export"]
+    A["SD card"] --> C["Local working folder"]
+    B["VMS exports"] --> C
+    C --> D["MP4 + motion CSV"]
+    D --> E["OneDrive or Google Drive"]
+    E --> F["Verify both files"]
+    F --> G["Library and playback"]
 ```
 
-The SD card and VMS supply the backup process. Library playback uses the selected account's cloud copy, with a local playback cache. Live view is a separate camera connection. Event availability depends on what the source provides.
+After the test, set your preferred block length and schedule. Pause sync before editing a camera. The default block length is 60 minutes.
 
-## Installation
+**Playback uses the selected cloud backup** and a local playback cache. **Live view** connects directly to the camera. A camera can be offline while its backed-up recordings remain available.
 
-Use a 64-bit Windows 11 PC with a standard user account, internet access and sufficient local space to stage recordings. The camera must be reachable from that PC for direct downloads. A guest Wi-Fi network may isolate clients even when they share a router.
+## Recover older footage
 
-| Step | What to do | What you should see |
-| --- | --- | --- |
-| 1 · Check video tools | Run `ffmpeg -version` in PowerShell. If missing, install a [Windows build of FFmpeg](https://ffmpeg.org/download.html#build-windows) and add its bin directory to PATH. | A version line, or an accessible VMS copy at `%ProgramFiles%\VMS\ffmpeg.exe`. |
-| 2 · Install | Open `dist/<release>/TrisBackup.msi` from a trusted build. Choose the directory and shortcuts, then finish. | Tris Backup in the selected folder with rclone and help files. |
-| 3 · Choose a language | The installer and initial UI use Spanish. In **Configuración → Apariencia → Idioma / Language**, select English and click **Guardar cambios**. | Quit using **Salir** in the tray and reopen. The desktop interface now uses English. |
-| 4 · Link storage | Go to **Home → Accounts and cameras → Link account**. Choose a provider, assign a unique alias and complete authorization in your browser. | The linked account appears. Check its available space. |
-| 5 · Add a camera | Select **Add camera**. Enter its local address and device credentials. Select an account, folder, start time and block size. | A camera card shows the connection state and destination. |
-| 6 · Verify | Check **My backup** and **Uploads**. Wait for a complete recording block. | Confirm the new entry in **Library** and play it. |
+- **For a specific period**, open **Home → Pending**, choose a camera, and click **Refresh list**. Select a day on the chart or enter a time range. Check the proposed batch and destination before clicking **Sync now**. Pause or resume it from **Uploads**.
+- **For all available history**, edit the camera and choose **Entire SD card and new recordings**. Check the estimated volume and your storage limits first.
 
-For an upgrade, finish or pause any active transfer and use **Quit Tris Backup**. Closing the window only hides it. Open the newer MSI with the same Windows user. The installer detects the existing program directory. Keep your profiles, credential storage and video folders in place. An installer matching the installed version stops after displaying a notice.
+The batch limit controls how many **source** bytes are selected for one run. The duration or approximate size per video controls how clips are grouped. For example, a 500 MB batch limit with 60-minute videos can produce several shorter files if the camera stopped recording. MP4 sizes may differ from the source sizes.
 
-## Everyday use
+## Manage storage and background backups
 
-```text
-Home                    Library                 Settings
-├─ My backup            ├─ Refresh cloud        ├─ Language and theme
-├─ Pending              ├─ Account → Camera     ├─ Sign-in and sleep
-├─ Accounts and cameras └─ Video → Play / MP4   ├─ Notification tests
-└─ Options and log                              └─ Retention and data
-```
-
-- **Schedule.** Automatic sync runs while the app is running. Manual mode runs on demand. Enable launch at sign-in for unattended operation. Screen lock, sleep and shutdown are different states. The app cannot fetch recordings while the computer is off.
-- **Older recordings.** Refresh Pending, select a camera and range, preview the proposed batch and start it. The batch cap limits the input selected for one run. The per-video duration or size determines how it is grouped. Final MP4 sizes can differ. Pause and resume from the transfer controls.
-- **Review.** Use the timeline and motion markers in Playback. Check the source, coverage, storage summary, history and recovery views for gaps or interrupted uploads. The local index helps skip previously verified clips.
-- **Storage.** A zero retention limit disables that particular limit. Review local and cloud settings separately before allowing automatic cleanup. Removing a cloud backup can make its video unavailable to playback. Unlinking a provider and deleting recordings are separate operations.
-- **Notifications.** In Settings, choose the event and sound policy and send a test. Open the alert to follow its action. Windows may keep it in Notification Center (Win + N) without showing a banner. Mode changes detected during the session are logged with the shell status. The app leaves Windows notification rules untouched.
-
-## Runtime and architecture
-
-| Component | Role |
+| Goal | Where to look |
 | --- | --- |
-| `application.py`, `trisbackup/controllers/` | Desktop entry point, profile and session lifecycle, scheduling, worker events |
-| `trisbackup/cameras/`, `trisbackup/backup/` | Camera access, SD indexing, VMS imports, video assembly, recovery and coverage |
-| `trisbackup/cloud/` | OAuth, provider operations, upload sessions, retention and catalog reconciliation |
-| `trisbackup/playback/`, `trisbackup/ui/` | Buffered playback, timeline, thumbnails and Tk widgets |
-| `trisbackup/notifications/`, `trisbackup/system/` | Windows toasts, delivery preferences, tray, single instance and history |
-| `trisbackup/localization.py`, `assets/locales/` | Catalog lookup and localized controls. See [Translating the app](#translating-the-app). |
-| `installer/`, `tools/build.py`, `trisbackup.spec` | MSI database and dialogs, isolated packaging, PyInstaller |
-| `tests/`, `assets/`, `dist/` | Standalone test modules, shared resources, immutable release snapshots |
+| Back up while the window is closed | Choose **Automatic** for sync. In the installed app, enable **Settings → Start when I sign in to Windows**. The PC must be awake, with Tris Backup running. |
+| Check progress or interrupted transfers | **Uploads** shows transfers and verification. **Recovery** lists incomplete backups. **History** records what happened in each cycle. |
+| Review missing time | **Overview** shows coverage. Check **Notifications** for gaps, overlaps, and recovered clips. A gap on the SD card can remain even after every available clip is backed up. |
+| Control disk and cloud use | Set local limits per camera and cloud limits per account. A value of `0` disables that limit. Review the limits before enabling **Allow automatic cleanup** in Settings. |
 
-**Data boundaries.** User settings and indexes are stored under `%LOCALAPPDATA%\TrisBackup\Cloud`. Camera staging directories are selected per profile. SQLite databases, JSON settings and activity logs survive app restarts. Windows protects credentials for the current user. Do not commit runtime folders, account exports, OAuth JSON, tokens or recordings. Copying a profile to another Windows account may require fresh authorization.
+**Unlinking an account keeps its recordings.** Deleting cloud backups removes the copy used for playback. Before removing an account, make sure you can still access any files you want to keep.
 
-**Dependencies.** The installed executable bundles Python and its libraries. The MSI supplies rclone. FFmpeg is external. VMS is optional for importing finished exports. Direct CloudID access is experimental and requires compatible vendor components and authorization. The installer does not include a vendor SDK. Use a routed VPN or supported VMS exports when direct camera access is unavailable.
+## Troubleshooting
 
-## Translating the app
+<details>
+<summary>My phone can see the camera, but Tris Backup says it is offline.</summary>
 
-The [Spanish catalog](assets/locales/es.json) and [English catalog](assets/locales/en.json) share stable message IDs. To add another language, copy the English file to a new UTF-8 JSON file such as `assets/locales/fr.json`. Set `_language` to the language's own display name. Use a two-letter code or a language and region such as `pt-BR`. The menu discovers the packaged catalogs automatically.
+The phone may be using a vendor relay. Check the camera’s current IP in your router, confirm that the PC can reach the camera network, and use **Check connection**. Guest Wi-Fi can block communication between devices on the same router. If the camera is remote, check the VPN route or use a VMS export.
+</details>
 
-1. Edit values only. Keep keys, numbered placeholders such as `{0}`, line breaks and Windows Installer markup. Placeholders may move within a sentence. A message such as `"{0} offline cameras"` can become `"{0} caméras hors ligne"`.
-2. Keep the Spanish reference catalog compatible with saved values and historical entries. Use the same key for a message across languages. Add new UI text with `message_text("section.semantic_name", value)` and provide its translation in every catalog. The display layer retains the underlying routing and selection values.
-3. Run `./build.ps1 -Action test` in PowerShell. The checks flag missing or repeated keys, empty text and incompatible placeholders. Build the package again after editing resources. To preview a single session, run `.\TrisBackup.exe --language fr` from its folder.
-4. Save a language in Settings to use it immediately for new Windows notifications, the notification feed and in-app alerts. Quit from the tray and reopen for the other controls. Previously delivered Windows entries keep their original text. Windows chooses the native dialog button language. The MSI uses the Spanish reference text at build time.
+<details>
+<summary>Downloads are active, but the Library is empty.</summary>
 
-## Storage upgrades
+Look in **My backup** for the next video’s progress. A 60-minute block can stay open while more footage arrives. Check **Uploads** for both files, then select the correct account in **Library** and use **Refresh cloud**. For a quick check, choose one complete interval in **Pending**.
+</details>
 
-On first launch the app migrates its local data in place. Close older instances before updating. The session lock prevents concurrent changes. If both names exist, startup stops and reports the conflicting path. Keep both copies until you have checked their contents. Never run an older binary against migrated data.
+<details>
+<summary>Windows played a sound, but I missed the banner.</summary>
 
-| Previous name | Current name |
-| --- | --- |
-| `Nube/perfiles.json` | `Cloud/profiles.json` |
-| `nube.sqlite`, `subidas30.sqlite` | `cloud.sqlite`, `uploads.sqlite` |
-| `biblioteca14`, `sesiones8` | `library`, `sessions` |
-| `avisos30.jsonl`, `ciclos.jsonl`, `actividad.txt` | `notices.jsonl`, `cycles.jsonl`, `activity.txt` |
-| `Camara-<id>`, `Originales`, `Tandas31` | `Camera-<id>`, `Originals`, `Batches` |
-| `historial.sqlite`, `proceso.lock` | `history.sqlite`, `process.lock` |
+Open Notification Center with **Win + N**. Check **Settings → System → Notifications → Tris Backup** in Windows, including banners and Do not disturb. Use **Settings → Send test notification** in Tris Backup. Windows controls the language of standard dialog buttons.
+</details>
 
-Only the autogenerated camera root under `Videos/TrisBackup` is renamed. User-selected paths, provider object names, camera names, credentials and VMS export names are retained. Batch and session identifiers stay stable. The catalog transaction changes local file references only.
+<details>
+<summary>Why are older Google Drive files missing after I changed OAuth clients?</summary>
 
-## Building an update
+The restricted `drive.file` scope can limit which files a client sees. Keep the old profile until you have verified access with the new client. Reauthorize the original account before attempting to upload the same recordings again.
+</details>
 
-Use the project root on Windows x64. The build uses the checksum-pinned `tools/python.zip` with CPython 3.12, Tk, PyInstaller, Pillow, pywin32, WinRT and the [pinned packages](requirements.txt). The MSI builder depends on Python 3.12's msilib. Provide `components/rclone.exe` and `tools/ffmpeg/ffmpeg.exe`. A source-only snapshot needs these external build inputs restored separately.
+## Build and modify
 
-1. Edit the active packages at the project root. Do not edit a released snapshot. Add tests and update all language catalogs for new interface messages.
-2. Increase the numeric value in `VERSION`. Keep the Windows Installer upgrade family stable. The product ID is derived from the normalized release number.
-3. Run the following commands from PowerShell. Stop if a test or validation fails.
+### Build the Windows installer
+
+Use a Windows x64 PC with PowerShell, Windows curl.exe and tar.exe, and internet access on the first run. For a source ZIP, extract it and open PowerShell beside `build.ps1`, skipping the two Git commands. A shallow clone avoids downloading archived binaries from older commits. Review [build.ps1](build.ps1) and [tools/bootstrap.py](tools/bootstrap.py) before running them.
 
 ```powershell
-.\build.ps1 -Action environment
-.\build.ps1 -Action test
-.\build.ps1 -Action build
+git clone --depth 1 https://github.com/RicardoBD01/trisbackup.git
+Set-Location .\trisbackup
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -Action environment
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -Action test
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -Action smoke
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -Action build
 ```
 
-4. Review `dist/<release>/SHA256.txt`, the source snapshot, executable, rclone and MSI. Additional builds of the same release go under `builds/<timestamp>`. Publish a higher version for users who already installed that release.
-5. Smoke-test the upgrade and both languages. Compare the camera, account, scheduling and retention settings against the original profile. With consent, sync a small previously uncovered interval and verify both remote objects, the catalog and the next sync for duplicates. Keep real account data out of the release.
+Run each command only after the previous one succeeds. The execution policy above applies to that PowerShell process. If your organization restricts scripts, use an approved build environment.
 
-## Frequently asked questions
+The scripts fetch a standalone CPython 3.12 build from Astral, locked Windows wheels from PyPI, FFmpeg from imageio-ffmpeg and rclone from downloads.rclone.org. Versions and SHA-256 hashes are pinned in the scripts and [requirements.txt](requirements.txt). Python stays in an isolated build cache with its own virtual environment. FFmpeg is added to the child process path. The verified rclone executable is copied into `components/` and included in the MSI.
 
-**Why can the phone see a camera that the PC cannot?** The mobile app can use a vendor relay. Direct SD access requires a working network route, device credentials and compatible firmware. Check guest isolation and the camera IP. Avoid exposing camera ports to the internet.
+- **environment** prepares the tools and prints the versions and paths. The default cache is `%LOCALAPPDATA%\TrisBackupBuild`. To test a new cache, pass the same `-CacheDir C:\path\to\empty-folder` to each command. If verification fails, check the download source and retry in a fresh folder.
+- **test** runs the test modules in separate processes. A successful run ends with `failures []`.
+- **smoke** launches the interface in English and Spanish using disposable profiles and exits.
+- **build** packages the app with PyInstaller, tests the packaged app in both languages, creates and validates the MSI, and writes the results to `dist\<VERSION>\`. It runs separately from the tests.
 
-**Why are downloads active but no video appears yet?** A recording block can remain open until it reaches its configured length. Check the last verified cloud entry and review any gaps or damaged fragments in History.
+Read [VERSION](VERSION) for the folder name. For example, version 64 produces `dist\64\TrisBackup.msi`. Repeat builds of the same version go in `dist\<VERSION>\builds\<timestamp>\`. Open the MSI and follow [Install on Windows](#install-on-windows).
 
-**Can I recover footage from before I installed the app?** Yes, when the camera still retains the corresponding clips or a completed VMS export exists. Select a short batch in Pending first. Overwritten SD recordings cannot be retrieved from the card.
+### Run from source
 
-**Why do alerts disappear?** Check Windows Settings → System → Notifications → Tris Backup. Allow banners and inspect Do not disturb, Focus and the automatic full-screen, gaming and projection rules. An accepted toast alone cannot prove that a banner was visible.
+**Normal startup uses the installed app’s real profile and may start automatic transfers.** Quit any running copy first. Use a separate Windows test account if you want to experiment without touching an existing library.
 
-**Can I preview a language?** Run the executable with the option `--language en` or `--language es` after quitting any running instance. The override applies to this session only. Use Settings to save a permanent preference.
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -Action run -Language en
+```
 
-**How do I return to Spanish?** In Settings → Appearance choose Español, save changes, quit from the tray and reopen the app.
+Use `-Language es` for Spanish or omit the option to use the saved preference. The override lasts for one session.
 
-**What if a cloud login expires?** Reauthorize the same account and verify access to its original folder. Changing Google OAuth clients may change which files are visible. Review the linked guide before migrating.
+### Where to make changes
+
+| Task | Start here |
+| --- | --- |
+| Follow startup, scheduling, and background work | [Entry point](application.py) → [controllers](trisbackup/controllers/) → [backup cycle](trisbackup/backup/cycle.py) |
+| Support a camera or change VMS import | [Camera access](trisbackup/cameras/) and [VMS exports](trisbackup/backup/exports.py) |
+| Change video grouping, coverage, or recovery | [Backup engine](trisbackup/backup/engine.py), [batches](trisbackup/backup/batches.py), [incidents](trisbackup/backup/incidents.py) |
+| Work on cloud providers, retries, or the library | [Cloud accounts](trisbackup/cloud/accounts.py), [upload sessions](trisbackup/cloud/sessions.py), [catalog](trisbackup/cloud/catalog.py) |
+| Change controls, playback, or Windows alerts | [UI](trisbackup/ui/), [playback](trisbackup/playback/), [notifications](trisbackup/notifications/), [system integration](trisbackup/system/) |
+| Change the installer | [Build pipeline](tools/build.py), [PyInstaller spec](trisbackup.spec), [MSI package and dialogs](installer/) |
+
+**Translations.** Copy [en.json](assets/locales/en.json) to a new locale file such as `assets/locales/fr.json`. Set `_language` to a unique display name. Preserve all keys and numbered placeholders such as `{0}`. Add new keys to every catalog, including [es.json](assets/locales/es.json), which supplies the reference strings. [The loader](trisbackup/messages.py) checks the catalogs at startup. Rebuild to include new resources in the executable.
+
+**Tests and updates.** Add a focused test under [tests](tests/). Run the full suite, increase the numeric [VERSION](VERSION) for a release, and rebuild. Keep the MSI upgrade family stable. Check an upgrade with a test profile and verify that the next sync skips the files already uploaded. The generated `source\` snapshot omits `tools/python.zip`, `tools/ffmpeg/ffmpeg.exe`, and `components/rclone.exe`. Use the full checkout for a rebuild. The build script checks the Python archive checksum and the cloud client checks the rclone checksum. [requirements.txt](requirements.txt) lists the Python dependencies. The MSI builder uses Python 3.12’s `msilib`.
+
+**Local data.** Tris Backup stores profiles, SQLite catalogs, logs, and upload state under `%LOCALAPPDATA%\TrisBackup\Cloud`. Camera working folders are separate. Older installations migrate their app-managed paths on startup. If a migration reports conflicting folders, preserve both copies while you check their contents. Keep recordings, account files, OAuth JSON, tokens, and unredacted logs out of Git and issue reports.
+
+## License and support
+
+Tris Backup’s own code is available under the [MIT license](LICENSE). See the [changelog](CHANGELOG.md) for release notes and [SECURITY.md](SECURITY.md) for private reporting guidance.
+
+**Third-party notices.** See the bundled [DVR client](assets/licenses/dvr.txt) and [rclone](assets/licenses/rclone.txt) license files. They cover their respective components.

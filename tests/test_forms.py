@@ -42,11 +42,11 @@ with tempfile.TemporaryDirectory() as d:
 with patch("trisbackup.cameras.dvr_client.DVRIPCam") as camera:
     c = camera.return_value
     c.login.return_value = False
-    assert not u.verify("192.168.1.10", "test", "fictional")
+    assert not u.verify("10.0.0.10", "test", "fictional")
     c.login.assert_called_once()
     c.close.assert_called_once()
     c.login.return_value = True
-    assert u.verify("192.168.1.10", "test", "fictional")
+    assert u.verify("10.0.0.10", "test", "fictional")
     assert c.login.call_count == 2
 assert abs((datetime.datetime.now() - datetime.datetime.fromisoformat(u.now())).total_seconds()) < 2
 print("OK")

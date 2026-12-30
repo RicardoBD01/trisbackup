@@ -1,4 +1,4 @@
-# Unifica las reglas del editor y del formateador del proyecto.
+# Project lint and formatting settings.
 [tool.ruff]
 extend-exclude = ["dist", "components"]
 target-version = "py312"

@@ -15,13 +15,13 @@ assert o.classify("Wi-Fi", "Wireless", 71, 3) == "Red local"
 assert o.classify("Ethernet", "Realtek", 6, 4) == "IP enrutada"
 with patch.object(o, "route", return_value=("Red local", 7)):
     try:
-        o.guard("192.168.9.103")
+        o.guard("10.0.0.103")
     except ConnectionError:
         pass
     else:
         raise AssertionError()
 with patch.object(o, "route", return_value=("VPN", 8)):
-    assert o.guard("192.168.9.103") == 8
+    assert o.guard("10.0.0.103") == 8
 with tempfile.TemporaryDirectory() as folder:
     p = Path(folder)
     f = p / "test.csv"
@@ -38,10 +38,10 @@ with tempfile.TemporaryDirectory() as folder:
         db.put(key, dict(camera="c", account="a", path=key, source46=key, size=22), "Verificado")
     assert [r[-1] for r in db.rows(0, "Origen", False, True, True)] == ["VMS", "VPN"]
     assert len(db.rows()[0]) == 6
-    c = dict(id="abc", vms41=folder, alias41="Entrada", link41=access_module.REMOTE)
+    c = dict(id="abc", vms41=folder, alias41="DemoCam", link41=access_module.REMOTE)
     watcher = exports_module.watch([c])
     assert not watcher()
-    target = p / "Entrada_1_20261226170000.h265"
+    target = p / "DemoCam_1_20261226170000.h265"
     target.write_bytes(b"abc")
     assert not watcher()
     os.utime(target, (time.time() - 20,) * 2)

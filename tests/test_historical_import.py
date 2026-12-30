@@ -57,7 +57,7 @@ with (
     patch.object(v, "binding", return_value=("cam", "test")),
 ):
     try:
-        wizard_module.binding(dict(c, ip="192.168.1.10"), "path")
+        wizard_module.binding(dict(c, ip="10.0.0.10"), "path")
     except ValueError:
         pass
     else:

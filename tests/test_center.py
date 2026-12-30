@@ -62,7 +62,7 @@ def run():
         sty = ttk.Style()
         sty.theme_use("clam")
         items = [
-            dict(b=datetime(2026, 12, 24), name="Entrada", origin=s, ob=True)
+            dict(b=datetime(2026, 12, 24), name="DemoCam", origin=s, ob=True)
             for s in ["Drive", "OneDrive"]
         ]
         view = NS(view=NS(accounts=[], base=root), library=items, paint=lambda: None, playing=False)

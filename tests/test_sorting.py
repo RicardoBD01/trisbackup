@@ -15,7 +15,7 @@ from trisbackup.ui.uploads import Uploads
 
 assert key("275 B") < key("1,7 KB") < key("11.99 MB") < key("1 GB")
 assert key("31/12/2025") < key("01/01/2026") and key("2:30:00") < key("10:00:00")
-assert key("Cámara 2") < key("Camara 10") and key("192.168.9.9") < key("192.168.9.100")
+assert key("Cámara 2") < key("Camara 10") and key("10.0.0.9") < key("10.0.0.100")
 with TemporaryDirectory() as td:
     d = Path(td)
     rows = [[i, i + 1] for i in range(5)]
@@ -77,7 +77,7 @@ with TemporaryDirectory() as td:
                 (
                     str(i),
                     "2026-12-27 03:30:00",
-                    "Entrada",
+                    "DemoCam",
                     "Nube",
                     "a/video" + str(i) + ".mp4",
                     275 + i * 100000,
@@ -95,7 +95,7 @@ with TemporaryDirectory() as td:
     assert u.tree.get_children()[0] == "406"
     click(u.tree, "Archivo")
     assert u.tree.get_children()[2] == "2"
-    u.file(dict(camera="Entrada", account="Nube", path="z/zzz.mp4", size=19000000))
+    u.file(dict(camera="DemoCam", account="Nube", path="z/zzz.mp4", size=19000000))
     click(u.tree, "Estado")
     click(u.tree, "Archivo")
     u.file(dict(checking=True))
