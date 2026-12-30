@@ -37,6 +37,7 @@ def tests(src):
         )
         if result.returncode or b"Traceback (most recent call last)" in result.stderr:
             failed.append(module.name)
+            print(result.stdout.decode("utf8", errors="replace")[-800:])
             print(module.name, result.stderr.decode("utf8", errors="replace")[-1600:])
     print("Tests", len(modules), "failures", failed)
     if failed:

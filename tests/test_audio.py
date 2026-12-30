@@ -1,16 +1,70 @@
 # Exercise audio behavior in an isolated test environment.
 
 
+import ctypes as ct
 import queue
 import subprocess
 import tempfile
 import threading
 import time
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from trisbackup.cameras.live import FF
 from trisbackup.playback.clock import Sync
 from trisbackup.playback.multimedia import stream
+
+
+# Model only WinMM buffer completion on workers without audio hardware.
+# FFmpeg still decodes real video and PCM, and Sync drives the playback clock.
+class SimulatedOutput:
+    # Track queued PCM buffers and their completion times.
+    def __init__(self):
+        self.pending = []
+        self.end = 0.0
+
+    # Accept the same format used by the real output device.
+    def waveOutOpen(self, handle, device, fmt, *args):
+        return 0
+
+    # The caller owns the buffer for the entire playback interval.
+    def waveOutPrepareHeader(self, *args):
+        return 0
+
+    # Queue mono 16-bit PCM at 16 kHz.
+    def waveOutWrite(self, handle, pointer, size):
+        header = pointer._obj
+        self.end = max(self.end, time.monotonic()) + header.length / 32000
+        self.pending.append((self.end, header))
+        return 0
+
+    # Exercise the clock's fallback to the number of completed samples.
+    def waveOutGetPosition(self, *args):
+        while self.pending and self.pending[0][0] <= time.monotonic():
+            _, header = self.pending.pop(0)
+            header.flags |= 1
+        return 1
+
+    # Release simulated buffers when playback stops.
+    def waveOutReset(self, handle):
+        self.pending.clear()
+        return 0
+
+    waveOutClose = waveOutReset
+    waveOutUnprepareHeader = waveOutPrepareHeader
+
+
+# Verify that an unavailable audio device releases video playback.
+def unavailable(path):
+    device = Mock()
+    device.waveOutOpen.return_value = 1
+    notices = []
+    with patch.object(ct.windll, "winmm", device):
+        audio = Sync(threading.Event(), notices.append, True).start(path, 1, 1)
+        audio.worker.join(4)
+        assert audio.finished and audio.error and not audio.device
+        assert audio.due(1) and notices
+        device.waveOutWrite.assert_not_called()
 
 
 # Run the audio test operation and report its result.
@@ -79,5 +133,11 @@ if __name__ == "__main__":
             check=True,
             creationflags=0x08000000,
         )
+        unavailable(p)
+        devices = ct.windll.winmm.waveOutGetNumDevs()
+        print("WinMM output devices", devices)
         for rate in (0.5, 1, 2, 4, 8):
-            run(p, rate)
+            with patch.object(ct.windll, "winmm", SimulatedOutput()):
+                run(p, rate)
+            if devices:
+                run(p, rate)
