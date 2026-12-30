@@ -1,0 +1,30 @@
+<!-- Explain how to link a user-owned Google Drive desktop client. -->
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tris Backup · Connect Google Drive</title>
+<style>
+body{max-width:46rem;margin:4rem auto;padding:0 1.5rem;color:#162844;font:1.06rem/1.65 system-ui}
+h1,h2{line-height:1.15}b,a{color:#2448b0}aside{background:#ebf2ff;border-left:4px solid #3656cf;padding:1rem}li{margin-bottom:.8rem}
+</style>
+<main>
+<b>TRIS BACKUP / ACCOUNT SETUP</b>
+<h1>Connect your Google Drive desktop client</h1>
+<aside>Keep the previous profile until you have verified access. Files created with another OAuth client may be invisible under the restricted drive.file scope. A new profile can share the same storage quota.</aside>
+<h2>1. Prepare Google Cloud</h2>
+<ol>
+<li><a href="https://console.cloud.google.com/projectcreate">Create a project</a> or select your existing one. Enable the Google Drive API.</li>
+<li>Complete branding and audience details in Google Auth Platform. If the project is in testing, add the intended Google account as a test user. Review token expiration before scheduling unattended uploads.</li>
+<li>Choose the limited <code>drive.file</code> scope. Create an OAuth client of type <b>Desktop app</b>. Download its JSON file into a private directory outside synced folders. Web and service account credentials are incompatible.</li>
+</ol>
+<h2>2. Authorize the account</h2>
+<ol>
+<li>Open Accounts and cameras, link Google Drive and choose a distinct alias. Leave retention limits at zero while testing.</li>
+<li>Select the custom OAuth client option, authorize in the browser and choose the JSON. Tris Backup protects its stored client data using Windows. Secure the original JSON separately.</li>
+<li>Review the account and permissions. Keep the program open during the local callback to <code>127.0.0.1:53682</code>. Return to the app and check the account and available space.</li>
+</ol>
+<h2>3. Verify the destination</h2>
+<p>Choose a separate folder, back up one short interval and play it from the Library. Avoid running two profiles on the same recordings. Confirm access before retiring any previous client.</p>
+<p><a href="https://developers.google.com/identity/protocols/oauth2/native-app">Desktop OAuth</a> · <a href="https://developers.google.com/workspace/drive/api/guides/api-specific-auth">Drive scopes</a> · <a href="https://developers.google.com/identity/protocols/oauth2#expiration">Token expiration</a> · <a href="https://rclone.org/drive/#making-your-own-client-id">rclone client setup</a></p>
+</main></html>

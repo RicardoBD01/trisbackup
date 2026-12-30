@@ -1,0 +1,20 @@
+Tris Backup | Optional CloudID access on Windows
+
+Keep local access enabled for normal backups. Registering an application does not guarantee that a particular camera or firmware can download recordings remotely.
+
+1. Contact the manufacturer through https://open.xmeye.net/ and confirm the developer portal address. If the portal is unavailable, contact support. Do not send credentials to unofficial mirrors. An application registration is separate from your camera account.
+
+2. Request Windows desktop support for your camera model. Describe the read-only functions you need, including SD recording queries, downloads and motion events. Request the supported x64 SDK, headers and initialization example for H264_DVR_InitAppInfo and H264_DVR_Login_Cloud. Confirm service conditions, relay support, fees and serial number requirements with the vendor.
+
+3. After approval, confirm which Windows application UUID is valid for Login_Cloud. Only supply that identifier in Tris Backup. Do not paste AppKey, AppSecret, certificates or other secrets into the UUID field.
+
+4. Pause synchronization and edit the camera. Choose CloudID / VMS, select the direct CloudID option and locate a trusted SDK folder. The external libraries run with your user permissions and receive device credentials. They are not included in this installer.
+
+5. Enter the camera's 16-character CloudID. Choose the approved application option and enter the UUID. Leaving the UUID blank during editing retains the existing one. Check profile validates local settings. Test download checks login, the index and a temporary recording without uploading the sample. Confirm remote access on a network with no local route to the camera. Close without saving if the test fails.
+
+6. Windows protects the saved UUID for this user. Saving a different mode can remove it from that profile. Revocation at the vendor portal is separate. If the SDK requires undocumented initialization, use a routed VPN or import completed VMS downloads instead.
+
+Vendor references
+https://github.com/xmeye/openplatform-docs/blob/master/docs/en/DevelopersMustRead-Newbieguide.md
+https://github.com/xmeye/openplatform-docs/blob/master/docs/en/NetSDKWindows-SimpleDevelopmentProcess.md
+https://github.com/xmeye/openplatform-docs/blob/master/docs/en/NetSDKWindows-InterfaceFunctionUsage.md
