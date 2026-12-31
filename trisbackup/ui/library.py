@@ -1,4 +1,4 @@
-# Display cloud accounts, recording cards and previews.
+# Display cloud accounts, camera storage and previews.
 import queue
 import threading
 import tkinter as tk
@@ -9,11 +9,12 @@ import win32crypt
 
 from trisbackup.backup.engine import key, require
 from trisbackup.cloud import catalog as lib
+from trisbackup.cloud import folders
 from trisbackup.cloud import origin as sources
 from trisbackup.cloud.accounts import CloudAccount
+from trisbackup.cloud.maintenance import CameraFolder
 from trisbackup.messages import message_text
 from trisbackup.playback import multimedia as multimedia_module
-from trisbackup.playback import timeline
 from trisbackup.ui import workspace as desk
 from trisbackup.ui.panel import navy, strip
 from trisbackup.ui.styles import quota
@@ -49,7 +50,28 @@ def action(f, name, cmd, main=False):
     return x
 
 
-# Presenting the library with account cards and cameras.
+# Group each verified pair by account and stable profile suffix, never by display name.
+def camera_groups(records, accounts):
+    groups = {}
+    seen = set()
+    for video in sorted(records, key=lambda item: item["b"], reverse=True):
+        aid = video["aid"]
+        path = video["ob"]["files"][0]["path"]
+        match = lib.PAT.fullmatch(path)
+        if aid not in accounts or not match or (aid, path) in seen:
+            continue
+        seen.add((aid, path))
+        directory = path.rsplit("/", 2)[0]
+        groups.setdefault((aid, match[4]), {}).setdefault(directory, []).append(video)
+    return groups
+
+
+# Sum both the video and its movement index, including all historical folders.
+def usage(videos):
+    return sum(f["size"] for video in videos for f in video["ob"]["files"])
+
+
+# Present camera rows and previews for the selected cloud accounts.
 class Home:
     # Initialize this object's state and dependencies.
     def __init__(self, viewer):
@@ -301,90 +323,54 @@ class Home:
         ).pack(side="left")
         grid = tk.Frame(self.content, bg="#edf3f6")
         grid.pack(fill="x", padx=14, pady=6)
-        for i in range(3):
-            grid.columnconfigure(i, weight=1, uniform="cam")
-        groups = timeline.group_cards(
-            getattr(self.viewer, "library", []),
-            self.filter.get() if self.filter.current() > 0 else "",
-        )
+        grid.columnconfigure(0, weight=1)
+        accounts = {a["id"]: a for a in filtered}
+        groups = camera_groups(getattr(self.viewer, "library", []), accounts)
+        totals = {aid: 0 for aid in accounts}
+        for (aid, profile), directories in groups.items():
+            totals[aid] += sum(usage(items) for items in directories.values())
         tk.Label(
             section,
-            text=str(len(groups))
-            + " tarjetas   /   "
-            + str(sum(map(len, groups.values())))
-            + message_text("calendar.videos", before=" "),
-            font=("Segoe UI", 10),
+            text=message_text("library.camera_count", str(len(groups))),
             fg="#46677a",
             bg="#edf3f6",
         ).pack(side="right")
         self.cards = {}
         self.sources = {}
-        for i, ((first, name), vs) in enumerate(groups.items()):
-            origins = list(dict.fromkeys(x["origin"] for x in vs))
-            ident = (first, name)
-            origin = self.choices.get(("account", ident), origins[0])
-            if origin not in origins:
-                origin = origins[0]
-            options = timeline.latest_by_series([x for x in vs if x["origin"] == origin])
-            selected = self.choices.get((origin, name))
-            v = options.get(selected, next(iter(options.values())))
-            card = tk.Frame(
-                grid,
-                bg="white",
-                padx=13,
-                pady=13,
-                highlightthickness=1,
-                highlightbackground="#dce8ed",
+        for i, (ident, directories) in enumerate(sorted(groups.items())):
+            aid, profile = ident
+            account = accounts[aid]
+            directory = self.choices.get(ident)
+            if directory not in directories:
+                directory = next(iter(directories))
+            videos = directories[directory]
+            v = videos[0]
+            name = v["camera"]
+            scope = CameraFolder(
+                aid,
+                profile,
+                name,
+                directory,
+                frozenset(x["ob"]["files"][0]["path"] for x in videos),
             )
-            card.grid(row=i // 3, column=i % 3, padx=6, pady=6, sticky="nsew")
-            cap = tk.Frame(card, bg="white")
-            cap.pack(fill="x")
-            tk.Label(
-                cap, text=name, bg="white", fg=navy, font=("Segoe UI Semibold", 13), anchor="w"
-            ).pack(side="left")
-            tk.Label(
-                cap,
-                text=str(len(vs)) + message_text("calendar.videos", before=" ")
-                if len(vs) != 1
-                else "1 video",
-                bg="#e6f3f9",
-                fg="#135b80",
-                padx=7,
-                pady=2,
-            ).pack(side="right")
-            if len(origins) > 1:
-                source = ttk.Combobox(card, values=origins, state="readonly", width=17)
-                self.sources[ident] = source
-                source.set(origin)
-                source.pack(fill="x", pady=(3, 7))
-
-                # Select the copy that will be shown.
-                def change_source(e, ident=ident):
-                    self.choices["account", ident] = e.widget.get()
-                    self.draw()
-
-                source.bind("<<ComboboxSelected>>", change_source)
-            else:
-                tk.Label(card, text=origin, bg="white", fg="#42647a", anchor="w").pack(
-                    fill="x", pady=(6, 10)
-                )
+            row = ttk.Frame(grid, padding=12, style="Card49.TFrame")
+            row.grid(row=i, column=0, padx=6, pady=5, sticky="ew")
+            row.columnconfigure(1, weight=1)
             thumb = tk.Canvas(
-                card, height=144, width=200, bg="#0b2336", highlightthickness=0, cursor="hand2"
+                row, height=144, width=256, bg="#0b2336", highlightthickness=0, cursor="hand2"
             )
-            thumb.pack(fill="x")
+            thumb.grid(row=0, column=0, padx=(0, 16))
             thumb.create_text(
-                18,
-                42,
-                anchor="w",
+                128,
+                55,
                 text="▶   " + v["b"].strftime("%H:%M"),
                 fill="white",
                 font=("Segoe UI Semibold", 17),
             )
             thumb.create_text(
-                18,
-                88,
-                anchor="w",
-                text=v["b"].strftime("%d/%m/%Y") + "   ·   " + str(v["e"] - v["b"]).split(".")[0],
+                128,
+                94,
+                text=v["b"].strftime("%d/%m/%Y"),
                 fill="#a9dbf3",
                 font=("Segoe UI", 11),
             )
@@ -392,33 +378,95 @@ class Home:
             self.cards[self.uid(v)] = v
             self.photos[self.uid(v)] = thumb
             self.paint(v)
-            thumb.bind(
-                "<Configure>",
-                lambda e: (
-                    e.widget.coords("photo", e.width // 2, 72)
-                    if e.widget.find_withtag("photo")
-                    else None
-                ),
+            body = ttk.Frame(row, style="Card49.TFrame")
+            body.grid(row=0, column=1, sticky="ew")
+            header = ttk.Frame(body, style="Card49.TFrame")
+            header.pack(fill="x")
+            total = sum(usage(items) for items in directories.values())
+            share = round(100 * total / max(1, totals[aid]), 1)
+            ttk.Label(header, text=space(total), style="Title49.TLabel").pack(side="right")
+            ttk.Label(header, text=name, style="Title49.TLabel").pack(side="left")
+            count = sum(map(len, directories.values()))
+            info = (
+                message_text("library.single_share", str(share))
+                if count == 1
+                else message_text("library.storage_share", str(count), str(share))
             )
-            if len(options) > 1:
-                choice = ttk.Combobox(card, values=list(options), state="readonly", width=16)
-                choice.set(v["name"])
-                choice.pack(fill="x", pady=(9, 1))
+            details = ttk.Frame(body, style="Card49.TFrame")
+            details.pack(fill="x", pady=(2, 6))
+            ttk.Label(details, text=sources.label(account), style="Sub49.TLabel").pack(side="left")
+            ttk.Label(details, text=info, style="Sub49.TLabel").pack(side="right")
+            ttk.Progressbar(
+                body, value=share, maximum=100, style="Space.Horizontal.TProgressbar"
+            ).pack(fill="x")
+            if len(directories) > 1:
+                picker = ttk.Combobox(
+                    body,
+                    state="readonly",
+                    values=[
+                        d.split("/", 1)[1] + "   ·   " + space(usage(items))
+                        for d, items in directories.items()
+                    ],
+                )
+                self.sources[ident] = picker
+                picker.current(list(directories).index(directory))
+                picker.pack(fill="x", pady=(8, 0))
 
-                # Detects a change in selection and updates its status.
-                def change(e, ident=(origin, name)):
-                    self.choices[ident] = e.widget.get()
+                # Use the selected index so translated labels cannot alter a path.
+                def choose(event, key=ident, paths=tuple(directories)):
+                    self.choices[key] = paths[event.widget.current()]
                     self.draw()
 
-                choice.bind("<<ComboboxSelected>>", change)
+                picker.bind("<<ComboboxSelected>>", choose)
             else:
-                tk.Label(card, text=v["name"], bg="white", fg="#42647a", anchor="w").pack(
-                    fill="x", pady=(10, 3)
+                ttk.Label(body, text=directory.split("/", 1)[1], style="Sub49.TLabel").pack(
+                    anchor="w", pady=(5, 0)
                 )
-            line = tk.Frame(card, bg="white")
-            line.pack(fill="x", pady=(8, 0))
-            action(line, message_text("library.play"), lambda v=v: self.play(v), True)
-            action(line, message_text("library.refresh_snapshot"), lambda v=v: self.shot(v))
+            controls = ttk.Frame(body, style="Card49.TFrame")
+            controls.pack(fill="x", pady=(8, 0))
+            commands = [
+                (message_text("library.play"), lambda v=v: self.play(v)),
+                (message_text("library.refresh_snapshot"), lambda v=v: self.shot(v)),
+                (
+                    message_text("folders.cloud_folder"),
+                    lambda a=account, s=scope: folders.launch(
+                        self.folder_window,
+                        self.base,
+                        self.view.rc,
+                        a,
+                        s.directory.split("/", 1)[1],
+                        s.name,
+                    ),
+                ),
+                (message_text("library.empty"), lambda s=scope: self.manage_folder(s)),
+            ]
+            for n, (caption, command) in enumerate(commands):
+                btn = ttk.Button(
+                    controls,
+                    text=caption,
+                    command=command,
+                    style="Go.TButton" if n == 0 else "TButton",
+                )
+                btn.grid(row=0, column=n, padx=(0, 5), pady=2, sticky="ew")
+                if n >= 2 and not scope.contains(v["ob"]["files"][0]["path"]):
+                    btn.state(["disabled"])
+
+            # Stack the preview and wrap actions on narrower displays.
+            def fit(event, preview=thumb, content=body, buttons=controls):
+                stacked = event.width < 280 + 540 * getattr(self.view.app, "factor30", 1)
+                preview.grid_configure(
+                    columnspan=2 if stacked else 1, padx=0 if stacked else (0, 16)
+                )
+                content.grid_configure(
+                    row=int(stacked), column=int(not stacked), columnspan=2 if stacked else 1
+                )
+                children = buttons.winfo_children()
+                width = event.width - (30 if stacked else 300)
+                columns = 4 if sum(b.winfo_reqwidth() + 5 for b in children) < width else 2
+                for i, child in enumerate(children):
+                    child.grid_configure(row=i // columns, column=i % columns)
+
+            row.bind("<Configure>", fit)
         if self.auto:
             self.view.app.after_cancel(self.auto)
         self.auto = self.view.app.after(650, self.next_shot)
@@ -428,7 +476,7 @@ class Home:
                 text=message_text("library.refresh_the_cloud_library_or_add_a"),
                 bg="#edf3f6",
                 fg=navy,
-            ).grid(row=0, column=0, columnspan=3, pady=25)
+            ).grid(row=0, column=0, columnspan=1, pady=25)
 
     # Choose the following miniature to be requested.
     def next_shot(self):

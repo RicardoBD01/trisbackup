@@ -22,9 +22,8 @@ def register_language(add, version):
 
 
 # Configure the necessary options for installer dialogues.
-def configure(m, db, add, product_version):
-    # Omits final zeros only in the visible text of the assistant.
-    release = product_version.removesuffix(".0").removesuffix(".0")
+def configure(m, db, add, release):
+    # Keep the public release label separate from Windows Installer ordering.
     product_title = f"Tris Backup {release}"
     labels = {}
 
@@ -112,9 +111,7 @@ def configure(m, db, add, product_version):
         ("Retry", message_text("incidents.retry")),
         ("Yes", message_text("setup.yes")),
     ]:
-        btn(d, key, 155, 208, 90, caption, None).event(
-            "EndDialog", "Error" + key
-        )
+        btn(d, key, 155, 208, 90, caption, None).event("EndDialog", "Error" + key)
     add("Property", ("STARTLINK", "1"), ("DESKLINK", "1"))
     add("CheckBox", ("STARTLINK", "1"), ("DESKLINK", "1"))
     add("CheckBox", ("OpenAfter", "1"))
@@ -166,7 +163,11 @@ def configure(m, db, add, product_version):
                 message_text("setup.refreshing_tris_backup"),
             ),
             ("StepLabel", message_text("setup.progress_step"), message_text("setup.update_a99b0c")),
-            ("EndLabel", message_text("setup.result_step"), message_text("setup.update_result_step")),
+            (
+                "EndLabel",
+                message_text("setup.result_step"),
+                message_text("setup.update_result_step"),
+            ),
         ]
     ):
         add("CustomAction", ("Init" + key, 51, key, normal))

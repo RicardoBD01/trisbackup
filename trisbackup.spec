@@ -2,6 +2,42 @@
 # -*- mode: python ; coding: utf-8 -*-
 
 
+from pathlib import Path
+
+from PyInstaller.utils.win32.versioninfo import (
+    FixedFileInfo,
+    StringFileInfo,
+    StringStruct,
+    StringTable,
+    VarFileInfo,
+    VarStruct,
+    VSVersionInfo,
+)
+
+release = Path("VERSION").read_text(encoding="utf-8-sig").strip()
+number = tuple(map(int, release.split(".")))
+number += (0,) * (4 - len(number))
+metadata = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=number, prodvers=number, fileType=1, OS=0x40004),
+    kids=[
+        StringFileInfo(
+            [
+                StringTable(
+                    "040904B0",
+                    [
+                        StringStruct("ProductName", "Tris Backup"),
+                        StringStruct("FileDescription", "Tris Backup"),
+                        StringStruct("ProductVersion", release),
+                        StringStruct("FileVersion", release),
+                        StringStruct("OriginalFilename", "TrisBackup.exe"),
+                    ],
+                )
+            ]
+        ),
+        VarFileInfo([VarStruct("Translation", [1033, 1200])]),
+    ],
+)
+
 a = Analysis(
     ["application.py"],
     pathex=[],
@@ -30,6 +66,7 @@ exe = EXE(
     a.datas,
     [],
     name="TrisBackup",
+    version=metadata,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

@@ -5,6 +5,7 @@ import contextlib
 import json
 import re
 import sqlite3
+from dataclasses import dataclass
 from pathlib import Path
 
 import win32cred as cred
@@ -170,10 +171,53 @@ def confirm_identity(f, remote):
     )
 
 
+# Snapshot the exact account, camera directory and recordings shown in the library.
+@dataclass(frozen=True)
+class CameraFolder:
+    account: str
+    profile: str
+    name: str
+    directory: str
+    paths: frozenset[str]
+
+    # Validate both the owner and the full directory, including historical subfolders.
+    def contains(self, path):
+        match = lib.PAT.fullmatch(path)
+        return bool(
+            match
+            and match[1] == self.account
+            and match[4] == self.profile
+            and path.rsplit("/", 2)[0] == self.directory
+        )
+
+    # Refuse an incomplete, ambiguous or stale preview before asking for consent.
+    def items(self, base, account):
+        require(account["id"] == self.account, message_text("maintenance.account_changed"))
+        items = [
+            x for x in candidates(base, account) if self.contains(x["entry"]["files"][0]["path"])
+        ]
+        self.check(account, items)
+        return items
+
+    # Bind the approval to exactly the listed MP4 and CSV pairs across every page.
+    def check(self, account, items):
+        paths = [validate(account, item)[0]["path"] for item in items]
+        require(
+            account["id"] == self.account
+            and paths
+            and all(self.contains(p) for p in paths)
+            and len(paths) == len(self.paths)
+            and set(paths) == self.paths,
+            message_text("library.changed"),
+        )
+
+
 # Withdraw only select data maintenance elements.
-def remove(base, remote, items, cams, notify):
+def remove(base, remote, items, cams, notify, scope=None):
     a = remote.ac
     require(bool(items), message_text("maintenance.no_selection"))
+    if scope is not None:
+        scope.check(a, items)
     root = lib.folder(base, a)
     idx = lib.read(root / "index.json")
     indexed = {x["files"][0]["path"]: x for x in idx.get("entries", [])}
@@ -197,6 +241,9 @@ def remove(base, remote, items, cams, notify):
     remote.remote = message_text("authorization.account_trisbackup")
     notify(message_text("maintenance.checking_ids_sizes_and_checksums"))
     inv = remote.inventory()
+    if scope is not None:
+        present = {p for p in inv if scope.contains(p)}
+        require(present == scope.paths, message_text("library.changed"))
     for pair in pairs:
         for f in pair:
             confirm_identity(f, inv.get(f["path"]))

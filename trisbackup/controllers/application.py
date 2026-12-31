@@ -329,6 +329,8 @@ class Application:
             self.rc,
             self.explorer.home,
         )
+        self.explorer.home.manage_folder = self.profile_controller.administration
+        self.explorer.home.folder_window = self.profile_controller.win
         self.app.section49 = self.go_to_section
         self.app.imports49 = lambda: imports_module.show(self.app, self.base, self.cams)
         self.app.steps49 = self.wizard

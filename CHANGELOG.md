@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0
+
+- Track camera downloads and cloud uploads separately with progress rings, recent speed charts and a three-stage recording timeline.
+- Browse storage by camera and account, open the selected cloud folder and review all its recording pairs before moving them to the provider’s trash.
+- Preserve the existing Windows upgrade path. The public version is 1.0 and the MSI comparison version is 66.0.0.
+
 ## 65
 
 - Choose English (default) or Spanish before installing or upgrading.

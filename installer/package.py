@@ -8,7 +8,7 @@ from pathlib import Path
 
 from installer import dialogs as dialogs_module
 from trisbackup.messages import catalog
-from trisbackup.version import VERSION
+from trisbackup.version import VERSION, installer_version
 
 
 # Record Windows components, dialogues and update rules.
@@ -16,14 +16,14 @@ def build_package():
     # MSI metadata and non-interactive diagnostics use English.
     message_text = catalog("en").__getitem__
     out = Path(__file__).resolve().parents[2]
-    version = ".".join((VERSION.split(".") + ["0", "0"])[:3])
+    version = installer_version(VERSION)
     upgrade = "{CAE86DC8-3D49-4E62-BF26-5C243207B930}"
     product = "{" + str(uuid.uuid5(uuid.UUID(upgrade), version)).upper() + "}"
     assert m.AMD64
     db = m.init_database(
         str(out / "TrisBackup.msi"),
         schema,
-        message_text("identity.tris_backup"),
+        message_text("identity.tris_backup") + " " + VERSION,
         product,
         version,
         message_text("identity.tris_backup"),
@@ -73,7 +73,7 @@ def build_package():
             if table == "InstallUISequence" and action == "ExecuteAction":
                 cond = "NOT (" + dialogs_module.REPEAT + ")"
             add(table, (action, cond, n))
-    dialogs_module.configure(m, db, add, version)
+    dialogs_module.configure(m, db, add, VERSION)
     cab = m.CAB("Tris.cab")
 
     # Define a directory in the MSI hierarchy.

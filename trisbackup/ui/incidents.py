@@ -3,6 +3,7 @@
 import queue
 import sqlite3
 import threading
+import tkinter as tk
 from contextlib import closing
 from datetime import datetime as D
 from pathlib import Path
@@ -12,6 +13,20 @@ from trisbackup.backup import batches as batches_module
 from trisbackup.messages import message_text
 from trisbackup.ui import panel
 from trisbackup.ui import workspace as desk
+
+
+# Trace the three successive stages without implying coverage across recording gaps.
+def draw_stages(event):
+    canvas = event.widget
+    canvas.delete("all")
+    w = event.width
+    canvas.create_line(w / 6, 17, 5 * w / 6, 17, fill="#476492", width=2)
+    for index, (symbol, color) in enumerate(
+        zip(("↓", "▶", "↑"), ("#80caff", "#abbaff", "#63e7c3"))
+    ):
+        x = (2 * index + 1) * w / 6
+        canvas.create_oval(x - 13, 4, x + 13, 30, fill=color, outline="")
+        canvas.create_text(x, 17, text=symbol, font=("Segoe UI Semibold", 10), fill="#102039")
 
 
 # Gets an instant from the current status.
@@ -306,14 +321,15 @@ class Health:
                     continue
                 values, rows = ob
                 top = panel.strip(card)
-                panel.title(
-                    top, c["name"] + message_text("incidents.last_segment_by_stage", before="   ")
-                )
+                panel.title(top, c["name"] + "    /    " + message_text("charts.stages"))
                 ttk.Button(
                     top,
                     text=message_text("incidents.issues", after="  ") + str(len(rows)) + "   ›",
                     command=lambda c=c: self.open(c),
                 ).pack(side="right")
+                timeline = tk.Canvas(card, height=34, width=1, highlightthickness=0, bg="#152854")
+                timeline.pack(fill="x", pady=(8, 2))
+                timeline.bind("<Configure>", draw_stages)
                 line = panel.strip(card)
                 for i, (label, v) in enumerate(
                     zip(
@@ -326,9 +342,9 @@ class Health:
                     )
                 ):
                     line.columnconfigure(i, weight=1, uniform="step")
-                    ttk.Label(line, text=label).grid(row=0, column=i, sticky="w")
+                    ttk.Label(line, text=label).grid(row=0, column=i)
                     label52 = ttk.Label(line, text=fmt(v), font=("Segoe UI Semibold", 12))
-                    label52.grid(row=1, column=i, sticky="w")
+                    label52.grid(row=1, column=i)
                     self.widgets52[(parent, c["id"], i)] = label52
                 why = self.why52.get(c["id"])
                 if why:

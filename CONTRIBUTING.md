@@ -15,7 +15,7 @@ Review upstream licenses and distribution rights. Pin Windows x64 CPython wheels
 
 ## Maintainer release checklist
 
-1. Increment VERSION and update CHANGELOG.md. Preserve the MSI upgrade family and verify upgrades on a disposable Windows profile.
+1. Increment the public VERSION (major.minor or major.minor.patch) and update CHANGELOG.md. Preserve the MSI upgrade family and verify upgrades on a disposable Windows profile.
 2. Test the committed tree in a fresh checkout. Confirm both startup checks, the MSI validation and the test suite succeed.
-3. After review, push main and an annotated tag named v followed by the exact VERSION number. Never retarget a published tag.
+3. After review, push main and an annotated tag named v followed by the exact VERSION number. Never retarget a published tag. Keep the mapping in trisbackup/version.py so Windows Installer orders upgrades correctly.
 4. Check the Windows workflow and verify the downloaded installer against its published checksum. Builds include timestamps, so compare files from the same run. Publish only the MSI and its checksum.

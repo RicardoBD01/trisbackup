@@ -100,6 +100,7 @@ class ActivityController:
             self.msg_.pack(side="left")
             self.ctx.bars[self.passkey] = (self.toolbar, self.msg_)
         self.ctx.progress = estimates_module.Progress(self.ctx.base)
+        self.ctx.flow.progress = self.ctx.progress
         self.batch_summary = ttk.Label(self.ctx.flow.more53, font=("Segoe UI Semibold", 10))
         self.cloud_slide = state_module.Confirmed(
             lambda v: self.ctx.bars["up"][0].configure(value=v)
@@ -472,7 +473,7 @@ class ActivityController:
             with (self.ctx.base / "activity.txt").open("a", encoding="utf8") as f:
                 f.write(line)
         text36 = self.ctx.progress.text()
-        if text36:
+        if text36 and not self.ctx.transfers.rows:
             self.batch_summary.configure(
                 text=message_text("activity.pending_now", after="    ") + text36
             )

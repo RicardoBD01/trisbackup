@@ -410,11 +410,6 @@ class Flow:
         )
         self.callback = fn
         self.primary.config(text=action, state="disabled" if busy and stopping else "normal")
-        self.evidence.config(
-            text=message_text("backup.last_verified_backup", after="   ") + self.last
-            if self.last
-            else message_text("backup.no_verified_backups_yet_for_these_profiles")
-        )
         cam = ready[0] if ready else {}
         account = next((x for x in a if x["id"] == cam.get("account")), a[0] if a else None)
         cloud = (

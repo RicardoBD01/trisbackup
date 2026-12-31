@@ -1154,7 +1154,7 @@ class ProfileController:
             menu.destroy()
 
     # Open data management with safety checks.
-    def administration(self):
+    def administration(self, scope=None):
         from trisbackup.ui.administration import manage
 
         # Reinstates controls at the end of operation.
@@ -1181,6 +1181,7 @@ class ProfileController:
             self.ctx.explorer,
             idle,
             self.ctx.close,
+            scope,
         )
 
     # Check the back up folder of the camera.

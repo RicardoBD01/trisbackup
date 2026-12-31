@@ -3,9 +3,9 @@
 
 from tkinter import ttk
 
-from trisbackup.backup.summary import describe
 from trisbackup.messages import message_text
 from trisbackup.ui import appearance as appearance_module
+from trisbackup.ui.charts import Dashboard
 
 
 # Creates the controls of the startup panel and connects its actions.
@@ -58,12 +58,11 @@ def mount(flow, page, button):
     flow.disclosure53.pack(anchor="w", pady=(12, 2))
     flow.more53 = ttk.Frame(page)
     appearance_module.cards(flow, flow.more53, button)
-    flow.evidence = ttk.Label(flow.more53, font=("Segoe UI Semibold", 10))
-    flow.evidence.pack(anchor="w", pady=(4, 3))
     flow.block = ttk.Label(flow.more53, font=("Segoe UI Semibold", 10))
     flow.fill = ttk.Progressbar(flow.more53, maximum=100, style="Space.Horizontal.TProgressbar")
     flow.tracks = ttk.Frame(flow.more53)
     flow.tracks.pack(fill="x")
+    flow.dashboard = Dashboard(flow)
 
 
 # Open the details that require review.
@@ -176,7 +175,7 @@ def status(f, ready, blocks, tag, title, desc, nexttime, running):
             if "up" in rows
             else message_text("home.downloading_from_camera")
         )
-        desc = describe(rows)
+        desc = ""
     elif f.state == "working" and running and f.job not in ("recover", "preview"):
         if title.startswith(message_text("cycle.checking")):
             title = message_text("home.searching_for_recordings")
@@ -225,21 +224,21 @@ def status(f, ready, blocks, tag, title, desc, nexttime, running):
     )
     f.title.config(text=title)
     f.detail.config(text=desc)
+    if rows:
+        f.detail.pack_forget()
+        f.art.pack_forget()
+    elif not f.detail.winfo_manager():
+        f.detail.pack(fill="x", pady=(3, 0), after=f.title)
+        if f.title.master.winfo_width() >= 730:
+            f.art.pack(side="right", fill="y", before=f.tag, padx=(12, 0))
+    f.dashboard.update(rows, getattr(f, "progress", None))
     if nexttime.strip():
         f.timer.config(text=nexttime.strip())
         if not f.timer.winfo_manager():
             f.timer.pack(fill="x", pady=(5, 0))
     else:
         f.timer.pack_forget()
-    # Do not mean percentages of independent operations.
-    if len(rows) == 1:
-        if f.spinning:
-            f.busybar.stop()
-            f.spinning = False
-        f.busybar.config(mode="determinate", value=min(99.9, next(iter(rows.values()))["pct"]))
-        if not f.busybar.winfo_manager():
-            f.busybar.pack(fill="x", pady=(9, 0))
-    elif running and not rows:
+    if running and not rows:
         if not f.spinning:
             f.busybar.config(mode="indeterminate", value=0)
             f.busybar.pack(fill="x", pady=(9, 0))

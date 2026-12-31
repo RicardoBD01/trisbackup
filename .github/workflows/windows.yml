@@ -62,6 +62,6 @@ jobs:
           cd "release/${GITHUB_REF_NAME#v}"
           sha256sum --check TrisBackup.msi.sha256
           gh release create "$GITHUB_REF_NAME" TrisBackup.msi TrisBackup.msi.sha256 \
-            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
             --title "Tris Backup ${GITHUB_REF_NAME#v}" \
-            --notes "Windows x64. Download TrisBackup.msi and install FFmpeg separately for video processing. [Installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#install-on-windows) · [Changes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
+            --notes "Visual transfer tracking, camera storage and per-folder cleanup. Windows x64. Download TrisBackup.msi and install FFmpeg separately for video processing. [Installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#install-on-windows) · [Changes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"

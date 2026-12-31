@@ -22,10 +22,10 @@ def confirm(w, word, description):
     return (
         askstring(
             message_text("administration.confirmation"),
-            description
-            + message_text("administration.enter", before="\n\n", after=" ")
+            translate(description)
+            + translate(message_text("administration.enter", before="\n\n", after=" "))
             + word
-            + message_text("administration.to_continue", before=" "),
+            + translate(message_text("administration.to_continue", before=" ")),
             parent=w,
         )
         == word
@@ -33,21 +33,34 @@ def confirm(w, word, description):
 
 
 # Open profile and record management.
-def manage(app, base, data, rc, v, available, close):
+def manage(app, base, data, rc, v, available, close, scope=None):
     if not available():
         return msg.showinfo(
             message_text("administration.administration"),
             message_text("administration.pause_sync_and_playback_wait_for_current"),
         )
+    accounts = data["accounts"]
+    if scope:
+        accounts = [a for a in accounts if a["id"] == scope.account]
+        try:
+            if len(accounts) != 1:
+                raise ValueError()
+            preview = scope.items(base, accounts[0])
+        except (KeyError, ValueError, IndexError, TypeError):
+            return msg.showwarning(message_text("library.empty"), message_text("library.changed"))
     w = desk.Sheet(app)
-    w.title(message_text("administration.data_management"))
+    w.title(
+        message_text("library.empty") if scope else message_text("administration.data_management")
+    )
     w.transient(app)
     w.grab_set()
     w.geometry("846x600")
     w.minsize(760, 530)
     tk.Label(
         w,
-        text=message_text("administration.tris_backup_data_management"),
+        text=scope.name + "    /    " + label(accounts[0])
+        if scope
+        else message_text("administration.tris_backup_data_management"),
         bg=DARK,
         fg="white",
         font=("Segoe UI Semibold", 15),
@@ -132,7 +145,6 @@ def manage(app, base, data, rc, v, available, close):
         pref,
         message_text("administration.neither_option_deletes_local_videos_sd_recordings"),
     )
-    accounts = data["accounts"]
     line = ttk.Frame(cloud)
     line.pack(fill="x")
     ttk.Label(line, text=message_text("activity.account", after="    ")).pack(side="left")
@@ -144,6 +156,18 @@ def manage(app, base, data, rc, v, available, close):
     query = tk.StringVar()
     entry = ttk.Entry(line, textvariable=query)
     entry.pack(side="left", fill="x", expand=True)
+    if scope:
+        tabs.hide(pref)
+        tabs.select(cloud)
+        line.pack_forget()
+        account.current(0)
+        ttk.Label(
+            cloud,
+            text=scope.directory.split("/", 1)[1],
+            wraplength=675,
+            font=("Segoe UI Semibold", 12),
+        ).pack(anchor="w", pady=6)
+        note(cloud, message_text("library.warning"))
     note(
         cloud,
         message_text("administration.only_mp_and_csv_pairs_from_the"),
@@ -166,7 +190,7 @@ def manage(app, base, data, rc, v, available, close):
             message_text("administration.motion_events"),
         ),
         show="headings",
-        selectmode="extended",
+        selectmode="none" if scope else "extended",
         height=7,
     )
     for key, width in zip(tree["columns"], [184, 157, 86, 80, 115]):
@@ -183,7 +207,7 @@ def manage(app, base, data, rc, v, available, close):
 
     # Gets an active selection of data management.
     def selected():
-        return [rows[int(i)] for i in tree.selection()]
+        return list(rows) if scope else [rows[int(i)] for i in tree.selection()]
 
     # Summarize the relevant data from data management.
     def summary(items):
@@ -207,7 +231,7 @@ def manage(app, base, data, rc, v, available, close):
         rows.clear()
         if account.current() < 0:
             return
-        rows.extend(candidates(base, accounts[account.current()]))
+        rows.extend(preview if scope else candidates(base, accounts[account.current()]))
         for i, item in enumerate(rows):
             x = item["entry"]
             vals = (
@@ -235,13 +259,17 @@ def manage(app, base, data, rc, v, available, close):
                 continue
             running = False
             progress.stop()
-            tabs.tab(pref, state="normal")
+            if not scope:
+                tabs.tab(pref, state="normal")
             account.config(state="readonly")
             entry.config(state="normal")
             for b in actions:
                 b.config(state="normal")
             cancel.config(state="disabled")
-            draw()
+            if scope:
+                w.destroy()
+            else:
+                draw()
             v.refresh()
             if kind == "ok":
                 msg.showinfo(
@@ -249,7 +277,7 @@ def manage(app, base, data, rc, v, available, close):
                     message_text(
                         "administration.videos_and_their_indexes_removed_refresh_the", f"{value}"
                     ),
-                    parent=w,
+                    parent=app if scope else w,
                 )
             else:
                 msg.showwarning(
@@ -258,7 +286,7 @@ def manage(app, base, data, rc, v, available, close):
                     + message_text(
                         "administration.some_operations_may_have_finished_refresh_the", before=" "
                     ),
-                    parent=w,
+                    parent=app if scope else w,
                 )
             return
         w.after(120, poll)
@@ -280,7 +308,18 @@ def manage(app, base, data, rc, v, available, close):
             + summary(items)
             + message_text("administration.selected_files_will_move_to_this_account", before="\n")
         )
-        if not confirm(w, message_text("administration.delete", after=" ") + str(len(items)), text):
+        if scope:
+            text = "\n".join(
+                [
+                    scope.name,
+                    label(a),
+                    scope.directory.split("/", 1)[1],
+                    translate(summary(items)),
+                    translate(message_text("library.warning")),
+                ]
+            )
+        word = message_text("administration.delete", after=" ") + str(len(items))
+        if not confirm(w, word, text):
             return
         if not available():
             return msg.showwarning(
@@ -292,7 +331,8 @@ def manage(app, base, data, rc, v, available, close):
         stop.clear()
         progress.start(12)
         state.set(message_text("administration.verifying_account"))
-        tabs.tab(pref, state="disabled")
+        if not scope:
+            tabs.tab(pref, state="disabled")
         cancel.config(state="normal")
         for b in actions + [account, entry]:
             b.config(state="disabled")
@@ -302,7 +342,12 @@ def manage(app, base, data, rc, v, available, close):
             try:
                 remote = CloudAccount(base, a, rc, stop.is_set)
                 n = remove(
-                    base, remote, items, data["cams"], lambda text: events.put(("status", text))
+                    base,
+                    remote,
+                    items,
+                    data["cams"],
+                    lambda text: events.put(("status", text)),
+                    scope,
                 )
                 events.put(("ok", n))
             except (ValueError, InterruptedError) as e:
@@ -332,6 +377,8 @@ def manage(app, base, data, rc, v, available, close):
         ),
         (message_text("administration.move_to_trash"), execute),
     ]:
+        if scope and fn is not execute:
+            continue
         b = button(bar, text, fn)
         b.pack(side="left", padx=3)
         actions.append(b)
@@ -343,6 +390,8 @@ def manage(app, base, data, rc, v, available, close):
     tree.bind("<<TreeviewSelect>>", change)
     query.trace_add("write", draw)
     account.bind("<<ComboboxSelected>>", draw)
+    if scope:
+        draw()
     if not accounts:
         state.set(message_text("administration.no_linked_accounts"))
     return w

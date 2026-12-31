@@ -299,6 +299,7 @@ class Rail(mat.Rail):
 # Configure the presentation of the desk and its cards.
 def visual(flow, hero):
     art = tk.Canvas(hero, width=175, height=90, bg="#152854", highlightthickness=0)
+    flow.art = art
     art.pack(side="right", fill="y", padx=(12, 0))
 
     # Redraw the control using the current layout and theme.
@@ -336,7 +337,7 @@ def visual(flow, hero):
     def adapt(e):
         if e.width < 730 and art.winfo_manager():
             art.pack_forget()
-        elif e.width >= 730 and not art.winfo_manager():
+        elif e.width >= 730 and not art.winfo_manager() and not flow.dashboard.active:
             art.pack(side="right", fill="y", before=flow.tag, padx=(12, 0))
         flow.detail.config(wraplength=max(300, e.width - (245 if e.width >= 730 else 48)))
 

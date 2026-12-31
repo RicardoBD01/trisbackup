@@ -6,6 +6,8 @@ import re
 import sys
 from pathlib import Path
 
+from trisbackup.version import installer_version
+
 
 # Contrasts the MSI's identity and text with the requested delivery.
 def verify(path, expected):
@@ -29,11 +31,15 @@ def verify(path, expected):
             )
 
     prop = rows("SELECT Property, Value FROM Property")
-    parts = expected.split(".")
-    check("ProductVersion", prop.get("ProductVersion"), ".".join(parts + ["0"] * (3 - len(parts))))
-    while len(parts) > 1 and parts[-1] == "0":
-        parts.pop()
-    release = ".".join(parts)
+    release = expected
+    version = installer_version(expected)
+    check("ProductVersion", prop.get("ProductVersion"), version)
+    check("ProductName", prop.get("ProductName"), "Tris Backup " + expected)
+    if prop.get("UpgradeCode"):
+        bounds = rows("SELECT ActionProperty, VersionMax FROM Upgrade")
+        check("Previous versions", bounds.get("PREVIOUS"), version)
+        lower = rows("SELECT ActionProperty, VersionMin FROM Upgrade")
+        check("Newer versions", lower.get("NEWER"), version)
     titles = rows("SELECT Dialog, Title FROM Dialog")
     if not titles:
         raise ValueError("MSI sin ventanas del asistente.")
@@ -56,8 +62,18 @@ def verify(path, expected):
         check(action, conditions.get(action), 'SETUPLANG = "es"')
         spanish[name] = targets[action]
     for labels, update, install, done in (
-        (english, "Update Tris Backup to version ", "Install Tris Backup ", "was updated to version "),
-        (spanish, "Actualizar Tris Backup a la versión ", "Instalar Tris Backup ", "se actualizó a la versión "),
+        (
+            english,
+            "Update Tris Backup to version ",
+            "Install Tris Backup ",
+            "was updated to version ",
+        ),
+        (
+            spanish,
+            "Actualizar Tris Backup a la versión ",
+            "Instalar Tris Backup ",
+            "se actualizó a la versión ",
+        ),
     ):
         # Resolve the same formatted references used by Windows Installer.
         def render(source):
