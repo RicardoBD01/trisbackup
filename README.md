@@ -21,6 +21,8 @@ The PC can catch up after being off, provided the recordings are still on the SD
 
 ## Install on Windows
 
+**First stable release · v1.0.0** — The app displays **Tris Backup 1.0**. If you installed the earlier **v1.0** preview, exit Tris Backup from the Windows system tray and run the stable MSI. It updates your existing installation in place. Check the installed version in Windows to distinguish the stable build (66.0.1) from the preview (66.0.0).
+
 **[Download TrisBackup.msi](https://github.com/RicardoBD01/trisbackup/releases/latest/download/TrisBackup.msi)** · [SHA-256 checksum](https://github.com/RicardoBD01/trisbackup/releases/latest/download/TrisBackup.msi.sha256) · [All releases](https://github.com/RicardoBD01/trisbackup/releases)
 
 Download both files from the same release. In PowerShell, run `Get-FileHash .\TrisBackup.msi -Algorithm SHA256` in the download folder and compare the hash with the first value in the `.sha256` file. If they differ, stop. GitHub’s **Code → Download ZIP** contains source for [building the MSI](#build-the-windows-installer).
@@ -66,7 +68,7 @@ After the test, set your preferred block length and schedule. Pause sync before 
 
 1. Open **Library → Refresh cloud**. Each row represents a camera on one account. Its storage includes both MP4 and CSV files. The bar shows its share of the account’s indexed backups. The account summary above also includes other files in that account.
 2. If you have changed the camera’s destination, select a folder to see its size and latest preview. **Cloud folder** opens that location in your browser. Sign in with the matching account.
-3. To clear a folder, pause sync and playback. Choose **Empty folder** and check the account, camera, folder and total across **all pages**. Choose **Move to trash** and type the confirmation shown. Cancel to leave everything unchanged.
+3. To clear a folder, pause sync and playback. Choose the red **Empty folder** button and check the account, camera, folder and total across **all pages**. Choose **Move to trash** and type the confirmation shown. Cancel the confirmation to keep the recordings. During review, you can switch sections without deleting anything. Sync stays paused until you resume it. In automatic mode, **Resume backup** closes the review and starts syncing. During a confirmed deletion, wait for it to finish or choose **Stop**. Stopping does not restore items already moved to the trash.
 4. Only verified video and index pairs in that folder are eligible. The app checks for changes and protected videos before removal. This operation keeps the folder, unrelated files, other cameras, local files and SD recordings. The provider controls trash retention. If interrupted, refresh the cloud library before trying again.
 
 ## Recover older footage
@@ -137,7 +139,7 @@ The scripts fetch a standalone CPython 3.12 build from Astral, locked Windows wh
 - **smoke** launches the interface in English and Spanish using disposable profiles and exits.
 - **build** packages the app with PyInstaller, tests the packaged app in both languages, creates and validates the MSI, and writes the results to `dist\<VERSION>\`. It runs separately from the tests.
 
-Read [VERSION](VERSION) for the folder name. For example, version 1.0 produces `dist\1.0\TrisBackup.msi`. Repeat builds of the same version go in `dist\<VERSION>\builds\<timestamp>\`. Open the MSI and follow [Install on Windows](#install-on-windows).
+Read [VERSION](VERSION) for the folder name. For example, release 1.0.0 produces `dist\1.0.0\TrisBackup.msi`. Repeat builds of the same version go in `dist\<VERSION>\builds\<timestamp>\`. Open the MSI and follow [Install on Windows](#install-on-windows).
 
 ### Run from source
 
@@ -162,7 +164,7 @@ Use `-Language es` for Spanish or omit the option to use the saved preference. T
 
 **Translations.** Copy [en.json](assets/locales/en.json) to a new locale file such as `assets/locales/fr.json`. Set `_language` to a unique display name. Preserve all keys and numbered placeholders such as `{0}`. Add new keys to every catalog, including [es.json](assets/locales/es.json), which supplies the reference strings. [The loader](trisbackup/messages.py) checks the catalogs at startup. Rebuild to include new resources in the executable.
 
-**Tests and updates.** Add a focused test under [tests](tests/). Run the full suite, increase the public [VERSION](VERSION) using major.minor or major.minor.patch, and rebuild. Keep the MSI upgrade family stable. Windows Installer adds 65 to the public major version for ordering, so 1.0 uses 66.0.0 internally and upgrades build 65. Windows may show this internal number under installed apps. Check an upgrade with a test profile and verify that the next sync skips the files already uploaded. The generated `source\` snapshot omits `tools/python.zip`, `tools/ffmpeg/ffmpeg.exe`, and `components/rclone.exe`. Use the full checkout for a rebuild. The build script checks the Python archive checksum and the cloud client checks the rclone checksum. [requirements.txt](requirements.txt) lists the Python dependencies. The MSI builder uses Python 3.12’s `msilib`.
+**Tests and updates.** Add a focused test under [tests](tests/). Run the full suite, increase the public [VERSION](VERSION) using major.minor or major.minor.patch, and rebuild. Keep the MSI upgrade family stable. Windows Installer adds 65 to the public major version for ordering, and reserves 66.0.0 for the preview. Stable 1.0.0 uses 66.0.1 and each subsequent 1.0.x patch increments the last MSI field. Windows may show this internal number under installed apps. Check an upgrade with a test profile and verify that the next sync skips the files already uploaded. The generated `source\` snapshot omits `tools/python.zip`, `tools/ffmpeg/ffmpeg.exe`, and `components/rclone.exe`. Use the full checkout for a rebuild. The build script checks the Python archive checksum and the cloud client checks the rclone checksum. [requirements.txt](requirements.txt) lists the Python dependencies. The MSI builder uses Python 3.12’s `msilib`.
 
 **Local data.** Tris Backup stores profiles, SQLite catalogs, logs, and upload state under `%LOCALAPPDATA%\TrisBackup\Cloud`. Camera working folders are separate. Older installations migrate their app-managed paths on startup. If a migration reports conflicting folders, preserve both copies while you check their contents. Keep recordings, account files, OAuth JSON, tokens, and unredacted logs out of Git and issue reports.
 

@@ -1,13 +1,12 @@
 # Draw independent transfer rings and recent throughput for the backup dashboard.
 import tkinter as tk
 from collections import deque
-from math import isfinite
+from math import ceil, cos, isfinite, sin, tau
 from time import monotonic
 from tkinter import ttk
 
 from trisbackup.backup import estimates, summary
 from trisbackup.messages import message_text
-from trisbackup.ui.transfers import percent
 
 NAVY = "#152854"
 COLORS = {"down": "#80caff", "up": "#63e7c3"}
@@ -125,18 +124,20 @@ class Lane:
             stroke = max(5, round(7 * self.scale))
             ring.create_oval(*box, outline="#334d7b", width=stroke)
             if fraction:
-                ring.create_arc(
-                    *box,
-                    start=90,
-                    extent=-3.6 * fraction,
-                    style="arc",
-                    outline=self.color,
-                    width=stroke,
-                )
+                # Windows can turn a subpixel arc into a full ellipse. A polyline
+                # has no wraparound when the first and last pixels coincide.
+                steps = max(1, ceil(fraction * 1.5))
+                radius = side / 2 - 7
+                points = []
+                for step in range(steps + 1):
+                    angle = tau * fraction / 100 * step / steps
+                    points.extend((side / 2 + radius * sin(angle), side / 2 - radius * cos(angle)))
+                ring.create_line(*points, fill=self.color, width=stroke, joinstyle="round")
+            whole, decimal = f"{fraction:.1f}".split(".")
             ring.create_text(
                 side / 2,
                 side / 2,
-                text=percent(fraction),
+                text=message_text("charts.percent", whole, decimal),
                 fill="white",
                 font=("Segoe UI Semibold", 12),
             )

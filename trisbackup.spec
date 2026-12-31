@@ -27,7 +27,7 @@ metadata = VSVersionInfo(
                     [
                         StringStruct("ProductName", "Tris Backup"),
                         StringStruct("FileDescription", "Tris Backup"),
-                        StringStruct("ProductVersion", release),
+                        StringStruct("ProductVersion", "1.0" if release == "1.0.0" else release),
                         StringStruct("FileVersion", release),
                         StringStruct("OriginalFilename", "TrisBackup.exe"),
                     ],

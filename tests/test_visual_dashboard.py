@@ -1,5 +1,6 @@
 # Exercise chart layout, language updates and the camera-specific review with fictional data.
 import tempfile
+import time
 import tkinter as tk
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -11,7 +12,7 @@ from tests.test_camera_folders import entry
 from trisbackup.cloud import catalog
 from trisbackup.localization import apply_language, install
 from trisbackup.messages import message_text
-from trisbackup.ui import administration, library
+from trisbackup.ui import administration, library, workspace
 from trisbackup.ui.charts import Dashboard, Trend
 
 
@@ -50,6 +51,10 @@ def transfers(root):
         assert int(board.lanes["up"].frame.grid_info()["column"]) == column
         assert board.lanes["up"].last[0] == 91 and board.lanes["down"].last[0] == 20
         assert board.lanes["up"].graph.find_all()
+    board.update({"down": dict(row, pct=0.1)}, None)
+    ring = board.lanes["down"].ring
+    line = next(item for item in ring.find_all() if ring.type(item) == "line")
+    assert max(ring.coords(line)[1::2]) < 10
     apply_language(root, "es")
     board.update({"down": row}, None)
     root.update()
@@ -79,7 +84,7 @@ def review(root, base):
     book.add(ttk.Frame(book))
     view = SimpleNamespace(app=root, base=base, accounts=[a], rc="unused")
     viewer = SimpleNamespace(view=view, book=book, library=videos, direct=Mock())
-    home = library.Home(viewer)
+    home = viewer.home = library.Home(viewer)
     home.folder_window = Mock()
     home.manage_folder = Mock()
     book.select(home.page)
@@ -88,6 +93,7 @@ def review(root, base):
     assert len(home.cards) == 1
     buttons = [b for b in children(home.content) if isinstance(b, ttk.Button)]
     assert len(buttons) == 4
+    assert buttons[3].cget("style") == "Danger.TButton"
     with patch("trisbackup.cloud.folders.launch") as launch:
         buttons[2].invoke()
         assert launch.call_args.args[4] == "Home/Gate_bbbbbbbb"
@@ -109,14 +115,81 @@ def review(root, base):
         trash = next(
             c
             for c in children(window)
-            if isinstance(c, tk.Button)
+            if isinstance(c, ttk.Button)
             and c.cget("text") == message_text("administration.move_to_trash")
         )
+        assert trash.cget("style") == "Danger.TButton"
+        assert root.grab_current() is None
         trash.invoke()
         assert "Home/Gate_bbbbbbbb" in prompt.call_args.args[1]
         assert "22" in prompt.call_args.args[1]
+        assert root.grab_current() is None
+        assert workspace.close_pages(root) and not window.winfo_exists()
+        resume = Mock()
+        for action in ("tab", "resume"):
+            window = administration.manage(
+                root,
+                base,
+                dict(accounts=[a], cams=[]),
+                "unused",
+                viewer,
+                lambda: True,
+                Mock(),
+                scope,
+                resume,
+            )
+            root.update()
+            if action == "tab":
+                book.select(1)
+                root.update()
+                resume.assert_not_called()
+                book.select(home.page)
+            else:
+                next(
+                    c
+                    for c in children(window)
+                    if isinstance(c, ttk.Button)
+                    and c.cget("text") == message_text("library.resume")
+                ).invoke()
+                resume.assert_called_once()
+            assert not window.winfo_exists() and not root.sheets50
         remote.assert_not_called()
-        window.destroy()
+    # A confirmed operation may lock navigation only until its worker returns.
+    viewer.refresh = Mock()
+    with (
+        patch.object(administration, "confirm", return_value=True),
+        patch.object(administration, "CloudAccount", return_value=Mock()),
+        patch.object(administration, "remove", return_value=22) as remove,
+        patch.object(administration.msg, "showinfo") as notice,
+        patch.object(administration.msg, "showwarning") as warning,
+    ):
+        window = administration.manage(
+            root,
+            base,
+            dict(accounts=[a], cams=[]),
+            "unused",
+            viewer,
+            lambda: True,
+            Mock(),
+            scope,
+            resume,
+        )
+        root.update()
+        next(
+            c
+            for c in children(window)
+            if isinstance(c, ttk.Button) and c.cget("style") == "Danger.TButton"
+        ).invoke()
+        deadline = time.monotonic() + 5
+        while window.winfo_exists() and time.monotonic() < deadline:
+            root.update()
+            time.sleep(0.01)
+        assert not window.winfo_exists() and root.grab_current() is None
+        assert len(remove.call_args.args[2]) == 22 and remove.call_args.args[-1] == scope
+        viewer.refresh.assert_called_once()
+        notice.assert_called_once()
+        warning.assert_not_called()
+        resume.assert_called_once()
     book.destroy()
 
 

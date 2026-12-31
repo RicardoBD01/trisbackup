@@ -44,7 +44,7 @@ def run(base):
     w = ui.manage(root, base, profile, None, v, lambda: True, closed)
     root.update()
     tabs = next(x for x in widgets(w) if isinstance(x, ttk.Notebook))
-    buttons = {x.cget("text"): x for x in widgets(w) if isinstance(x, tk.Button)}
+    buttons = {x.cget("text"): x for x in widgets(w) if isinstance(x, (tk.Button, ttk.Button))}
     with (
         patch.object(ui, "askstring", return_value=None) as confirm,
         patch.object(ui, "CloudAccount", return_value=fake) as factory,
@@ -63,6 +63,7 @@ def run(base):
         buttons["Seleccionar visibles"].invoke()
         root.update()
         send = buttons["Enviar a la papelera"]
+        assert send.cget("style") == "Danger.TButton"
         confirm.return_value = "BORRAR 2"
         send.invoke()
         factory.assert_not_called()

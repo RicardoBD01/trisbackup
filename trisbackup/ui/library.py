@@ -445,7 +445,7 @@ class Home:
                     controls,
                     text=caption,
                     command=command,
-                    style="Go.TButton" if n == 0 else "TButton",
+                    style="Danger.TButton" if n == 3 else "Go.TButton" if n == 0 else "TButton",
                 )
                 btn.grid(row=0, column=n, padx=(0, 5), pady=2, sticky="ew")
                 if n >= 2 and not scope.contains(v["ob"]["files"][0]["path"]):

@@ -33,7 +33,7 @@ def confirm(w, word, description):
 
 
 # Open profile and record management.
-def manage(app, base, data, rc, v, available, close, scope=None):
+def manage(app, base, data, rc, v, available, close, scope=None, resume=None):
     if not available():
         return msg.showinfo(
             message_text("administration.administration"),
@@ -53,7 +53,8 @@ def manage(app, base, data, rc, v, available, close, scope=None):
         message_text("library.empty") if scope else message_text("administration.data_management")
     )
     w.transient(app)
-    w.grab_set()
+    if not scope:
+        w.grab_set()
     w.geometry("846x600")
     w.minsize(760, 530)
     tk.Label(
@@ -168,23 +169,23 @@ def manage(app, base, data, rc, v, available, close, scope=None):
             font=("Segoe UI Semibold", 12),
         ).pack(anchor="w", pady=6)
         note(cloud, message_text("library.warning"))
-    note(
-        cloud,
-        message_text("administration.only_mp_and_csv_pairs_from_the"),
-    )
+        note(cloud, message_text("library.review_help"))
+    else:
+        note(cloud, message_text("administration.only_mp_and_csv_pairs_from_the"))
     bar = ttk.Frame(cloud)
     bar.pack(side="bottom", fill="x", pady=8)
     state = tk.StringVar(value=message_text("administration.choose_an_account"))
     ttk.Label(cloud, textvariable=state, wraplength=705).pack(side="bottom", anchor="w", pady=5)
     progress = ttk.Progressbar(cloud, mode="indeterminate")
-    progress.pack(side="bottom", fill="x")
+    if not scope:
+        progress.pack(side="bottom", fill="x")
     box = ttk.Frame(cloud)
     box.pack(fill="both", expand=True)
     tree = desk.Paged(
         box,
         columns=(
             message_text("accounts.camera"),
-            message_text("player.home"),
+            message_text("library.recording_start"),
             message_text("administration.duration"),
             "MB",
             message_text("administration.motion_events"),
@@ -235,7 +236,7 @@ def manage(app, base, data, rc, v, available, close, scope=None):
         for i, item in enumerate(rows):
             x = item["entry"]
             vals = (
-                x["name"] + " " + x.get("scope", ""),
+                scope.name if scope else x["name"] + " " + x.get("scope", ""),
                 x["b"],
                 str(datetime.fromisoformat(x["e"]) - datetime.fromisoformat(x["b"])).split(".")[0]
                 if x.get("e")
@@ -319,7 +320,7 @@ def manage(app, base, data, rc, v, available, close, scope=None):
                 ]
             )
         word = message_text("administration.delete", after=" ") + str(len(items))
-        if not confirm(w, word, text):
+        if not confirm(w, word, text) or not w.winfo_exists():
             return
         if not available():
             return msg.showwarning(
@@ -327,12 +328,21 @@ def manage(app, base, data, rc, v, available, close, scope=None):
                 message_text("administration.operations_in_progress_try_again"),
                 parent=w,
             )
+        # Only the confirmed operation owns the workspace. The preview remains navigable.
+        if scope:
+            w.grab_set()
+            if resume_button:
+                resume_button.state(["disabled"])
         running = True
         stop.clear()
+        if scope:
+            progress.pack(side="bottom", fill="x", before=box)
         progress.start(12)
         state.set(message_text("administration.verifying_account"))
         if not scope:
             tabs.tab(pref, state="disabled")
+        if scope:
+            cancel.pack(side="right")
         cancel.config(state="normal")
         for b in actions + [account, entry]:
             b.config(state="disabled")
@@ -379,18 +389,47 @@ def manage(app, base, data, rc, v, available, close, scope=None):
     ]:
         if scope and fn is not execute:
             continue
-        b = button(bar, text, fn)
+        b = (
+            ttk.Button(bar, text=text, command=fn, style="Danger.TButton")
+            if fn is execute
+            else button(bar, text, fn)
+        )
         b.pack(side="left", padx=3)
         actions.append(b)
     cancel = ttk.Button(
         bar, text=message_text("administration.stop"), command=stop.set, state="disabled"
     )
-    cancel.pack(side="right")
+    if not scope:
+        cancel.pack(side="right")
     w.protocol("WM_DELETE_WINDOW", lambda: stop.set() if running else w.destroy())
     tree.bind("<<TreeviewSelect>>", change)
     query.trace_add("write", draw)
     account.bind("<<ComboboxSelected>>", draw)
+    resume_button = None
     if scope:
+        # Close a read-only preview if a header shortcut changes the main tab.
+        def leave_review(event):
+            if not running and v.book.select() != str(v.home.page) and w.winfo_exists():
+                w.destroy()
+
+        # Do not leave notebook callbacks referring to an abandoned review.
+        def detach(event):
+            if event.widget == w and v.book.winfo_exists():
+                v.book.unbind("<<NotebookTabChanged>>", binding)
+
+        binding = v.book.bind("<<NotebookTabChanged>>", leave_review, add="+")
+        w.bind("<Destroy>", detach, add="+")
+        if resume:
+            # Discard the unconfirmed selection before resuming the normal backup.
+            def resume_backup():
+                if not running:
+                    w.destroy()
+                    resume()
+
+            resume_button = ttk.Button(
+                bar, text=message_text("library.resume"), command=resume_backup
+            )
+            resume_button.pack(side="left", padx=6)
         draw()
     if not accounts:
         state.set(message_text("administration.no_linked_accounts"))

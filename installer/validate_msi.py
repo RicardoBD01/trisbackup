@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-from trisbackup.version import installer_version
+from trisbackup.version import display_version, installer_version
 
 
 # Contrasts the MSI's identity and text with the requested delivery.
@@ -31,10 +31,10 @@ def verify(path, expected):
             )
 
     prop = rows("SELECT Property, Value FROM Property")
-    release = expected
+    release = display_version(expected)
     version = installer_version(expected)
     check("ProductVersion", prop.get("ProductVersion"), version)
-    check("ProductName", prop.get("ProductName"), "Tris Backup " + expected)
+    check("ProductName", prop.get("ProductName"), "Tris Backup " + release)
     if prop.get("UpgradeCode"):
         bounds = rows("SELECT ActionProperty, VersionMax FROM Upgrade")
         check("Previous versions", bounds.get("PREVIOUS"), version)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from installer import dialogs as dialogs_module
 from installer.validate_msi import verify
-from trisbackup.version import installer_version
+from trisbackup.version import display_version, installer_version
 
 
 # Generates a temporary MSI with texts to be checked.
@@ -15,7 +15,7 @@ def generate(path, version, ui_version):
     db = msilib.init_database(
         str(path),
         schema,
-        "Tris Backup " + version,
+        "Tris Backup " + display_version(version),
         msilib.gen_uuid(),
         installer_version(version),
         "Tris Backup",
@@ -33,10 +33,11 @@ def generate(path, version, ui_version):
 with tempfile.TemporaryDirectory() as temp:
     folder = Path(temp)
     assert installer_version("1.0") == "66.0.0"
-    assert installer_version("1.0.1") == "66.0.1"
-    for name in ["1.0", "1.0.1", "1.1", "2.0"]:
+    assert installer_version("1.0.0") == "66.0.1"
+    assert installer_version("1.0.1") == "66.0.2"
+    for name in ["1.0", "1.0.0", "1.0.1", "1.1", "2.0"]:
         path = folder / (name + ".msi")
-        generate(path, name, name)
+        generate(path, name, display_version(name))
         assert verify(path, name) >= 1
 
     for index, (number, ui_version) in enumerate([("1.0", "66"), ("1.1", "1.1")]):

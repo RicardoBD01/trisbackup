@@ -1173,6 +1173,11 @@ class ProfileController:
                 or (self.ctx.explorer.live and self.ctx.explorer.live.winfo_exists())
             )
 
+        # Resume only by an explicit action, leaving a dismissed preview paused.
+        def resume():
+            self.ctx.go_home()
+            self.ctx.start_backup()
+
         return manage(
             self.ctx.app,
             self.ctx.base,
@@ -1182,6 +1187,9 @@ class ProfileController:
             idle,
             self.ctx.close,
             scope,
+            resume
+            if scope and self.ctx.modevar.get() == message_text("application.automatic")
+            else None,
         )
 
     # Check the back up folder of the camera.

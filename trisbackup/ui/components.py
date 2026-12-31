@@ -183,6 +183,7 @@ def theme(center):
         sty.tokens30 = {}
     for name, regular, active, ink in [
         ("TButton", line, hover, fg),
+        ("Danger.TButton", "#c62838", "#a11a2c", "white"),
         (
             "Go.TButton",
             accent,

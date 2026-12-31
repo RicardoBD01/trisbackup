@@ -45,7 +45,7 @@ from trisbackup.ui.activity import Activity
 from trisbackup.ui.backup import Flow
 from trisbackup.ui.navigation import listing, navigation
 from trisbackup.ui.styles import decorate
-from trisbackup.version import VERSION
+from trisbackup.version import RELEASE, VERSION
 
 
 # Coordinates the start, the panels and the output of Tris Backup.
@@ -440,7 +440,7 @@ class Application:
         # A one-session language override leaves the saved profile unchanged.
         setup = None
         if getattr(sys, "frozen", False) and "--prueba-inicio" not in sys.argv:
-            setup = localization.setup_choice(VERSION)
+            setup = localization.setup_choice(RELEASE)
         old_selection = self.data.get("setup_language")
         language = localization.profile_language(self.data, setup)
         if setup and old_selection != setup:

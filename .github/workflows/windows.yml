@@ -61,7 +61,18 @@ jobs:
           set -euo pipefail
           cd "release/${GITHUB_REF_NAME#v}"
           sha256sum --check TrisBackup.msi.sha256
+          title="${GITHUB_REF_NAME#v}"
+          highlights="Windows x64."
+          if [[ "$GITHUB_REF_NAME" == "v1.0.0" ]]; then
+            title="1.0"
+            highlights="First stable release for Windows x64. Upgrade in place from the v1.0 preview. Track transfers, review storage per camera and resume backups directly from folder review."
+          fi
           gh release create "$GITHUB_REF_NAME" TrisBackup.msi TrisBackup.msi.sha256 \
             --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
-            --title "Tris Backup ${GITHUB_REF_NAME#v}" \
-            --notes "Visual transfer tracking, camera storage and per-folder cleanup. Windows x64. Download TrisBackup.msi and install FFmpeg separately for video processing. [Installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#install-on-windows) · [Changes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
+            --title "Tris Backup $title" \
+            --notes "$highlights Download TrisBackup.msi and install FFmpeg separately for video processing. [Installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#install-on-windows) · [Changes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
+          if [[ "$GITHUB_REF_NAME" == "v1.0.0" && "$GITHUB_REPOSITORY" == "RicardoBD01/trisbackup" ]]; then
+            for preview in v64 v65 v1.0; do
+              gh release edit "$preview" --repo "$GITHUB_REPOSITORY" --prerelease
+            done
+          fi
